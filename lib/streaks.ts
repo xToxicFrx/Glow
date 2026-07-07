@@ -1,4 +1,9 @@
-import type { DaySatisfaction, ModuleId } from "@/lib/types/domain";
+import {
+  MODULES,
+  type DaySatisfaction,
+  type ModuleId,
+  type StreakModule,
+} from "@/lib/types/domain";
 
 // Satisfaction rules — the single definition consumed by streak recompute
 // (phase 4) and the WeekStrip. See docs/PROPOSAL.md §3 for the rationale;
@@ -35,6 +40,22 @@ export function isOverallSatisfied(day: DaySatisfaction): boolean {
   return day.style && day.skin && day.fitness && day.nutrition;
 }
 
+export type DayInputs = {
+  skin: SkinDay;
+  nutrition: NutritionDay;
+  fitness: FitnessDay;
+  style: StyleDay;
+};
+
+export function daySatisfaction(day: DayInputs): DaySatisfaction {
+  return {
+    skin: isSkinSatisfied(day.skin),
+    nutrition: isNutritionSatisfied(day.nutrition),
+    fitness: isFitnessSatisfied(day.fitness),
+    style: isStyleSatisfied(day.style),
+  };
+}
+
 /**
  * Consecutive satisfied days counted backwards from `today`, where an
  * unfinished today never breaks the streak (docs/PROPOSAL.md §3).
@@ -57,6 +78,42 @@ export function currentStreak(
     }
   }
   return count;
+}
+
+export type StreakComputation = Record<
+  StreakModule,
+  { current: number; lastCompleted: string | null }
+>;
+
+/**
+ * All five streaks from a satisfaction window. Idempotent and pure — the
+ * server recompute and any future rebuild both go through here.
+ */
+export function computeStreaks(
+  satisfactionByDate: ReadonlyMap<string, DaySatisfaction>,
+  daysOldestFirst: readonly string[],
+): StreakComputation {
+  const modules: StreakModule[] = [...MODULES, "overall"];
+  const result = {} as StreakComputation;
+
+  for (const m of modules) {
+    const satisfied = new Map<string, boolean>();
+    let lastCompleted: string | null = null;
+    for (const date of daysOldestFirst) {
+      const day = satisfactionByDate.get(date);
+      const sat =
+        day !== undefined &&
+        (m === "overall" ? isOverallSatisfied(day) : day[m]);
+      satisfied.set(date, sat);
+      if (sat) lastCompleted = date;
+    }
+    result[m] = {
+      current: currentStreak(satisfied, daysOldestFirst),
+      lastCompleted,
+    };
+  }
+
+  return result;
 }
 
 export type { FitnessDay, ModuleId, NutritionDay, SkinDay, StyleDay };

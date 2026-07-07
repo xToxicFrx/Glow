@@ -14,9 +14,14 @@ private Storage) · Tailwind CSS · Zustand · Capacitor (iOS/Android) · Vercel
 
 ## Status
 
-**Phases 1–2 built** (of the [spec §12](docs/SPEC.md) plan): Next.js scaffold,
-Supabase wiring + auth, tab shell, and the Today dashboard on mock data to
-lock the design direction. Phase 3 (module CRUD against Supabase) is next.
+**Phases 1–4 built** (of the [spec §12](docs/SPEC.md) plan): scaffold, auth,
+tab shell, the Today dashboard, full CRUD for all four modules wired to
+Supabase (fit photos in private storage, routine/habit editors, session log,
+skill goals), first-launch onboarding, streak recompute from history, JSON
+export and account deletion. Phase 5 (Capacitor wrap + native polish) is next.
+
+Without Supabase env vars everything runs in **preview mode** on mock data;
+with a project connected, the same screens run live.
 
 | Artifact | |
 |---|---|

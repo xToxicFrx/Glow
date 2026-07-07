@@ -237,9 +237,12 @@ export type Database = {
         Relationships: [];
       };
     };
-    Views: Record<string, never>;
-    Functions: Record<string, never>;
-    Enums: Record<string, never>;
-    CompositeTypes: Record<string, never>;
+    // Keyless mapped types, exactly as `supabase gen types` emits them — a
+    // Record<string, never> here would add a string index signature that
+    // collapses every table row type to never (Tables & Views intersection).
+    Views: { [_ in never]: never };
+    Functions: { [_ in never]: never };
+    Enums: { [_ in never]: never };
+    CompositeTypes: { [_ in never]: never };
   };
 };

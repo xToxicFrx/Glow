@@ -43,3 +43,39 @@ export function formatHeaderDate(iso: string): string {
     day: "numeric",
   });
 }
+
+/** "Jul 7" */
+export function formatShortDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+}
+
+/** "Today" / "Yesterday" / "Sat, Jul 5" — for grouped logs. */
+export function relativeDayLabel(iso: string, today = todayISO()): string {
+  if (iso === today) return "Today";
+  if (iso === addDays(today, -1)) return "Yesterday";
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+/**
+ * Today's ISO date in an IANA timezone — lets the SERVER render the
+ * device's day (the client reports its timezone via the glow-tz cookie;
+ * writes always carry a client-computed date, see docs/PROPOSAL.md §4.2).
+ */
+export function todayInTimeZone(timeZone: string | undefined): string {
+  if (!timeZone) return todayISO();
+  try {
+    // en-CA formats as yyyy-mm-dd.
+    return new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+  } catch {
+    return todayISO();
+  }
+}

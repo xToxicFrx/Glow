@@ -1,9 +1,8 @@
-# Glow v1 — Architecture Proposal (pre-code, per spec §14)
+# Glow v1 — Architecture Proposal (per spec §14)
 
-**Status: awaiting go-ahead.** This document + the migration in
-`supabase/migrations/` are the only artifacts so far — no component code has
-been generated. Everything below is a proposal with a recommendation; reply
-with adjustments or "go" and phase 1 starts from this exact plan.
+**Status: approved ("go") and implemented through phase 4.** This document
+is the design record the build follows — streak semantics (§3), the schema
+rationale (§2) and the flagged decisions (§4) all shipped as written.
 
 Contents:
 

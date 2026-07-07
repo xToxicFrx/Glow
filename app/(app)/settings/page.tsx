@@ -19,14 +19,19 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 }
 
 export default async function SettingsPage() {
+  const configured = isSupabaseConfigured;
+
   let email: string | null = null;
-  if (isSupabaseConfigured) {
+  if (configured) {
     const supabase = createServerSupabase();
     const {
       data: { user },
     } = await supabase.auth.getUser();
     email = user?.email ?? null;
   }
+
+  const preview = !configured;
+  const soon = preview ? <SoonPill label="Preview" /> : undefined;
 
   return (
     <>
@@ -59,43 +64,53 @@ export default async function SettingsPage() {
         <ListRow
           title="Daily items"
           detail="Which items appear on Today"
-          trailing={<SoonPill />}
-          disabled
+          href="/settings/daily"
+          trailing={soon}
+          disabled={preview}
         />
         <ListRow
           title="Skincare routine"
           detail="AM & PM steps, order"
-          trailing={<SoonPill />}
-          disabled
+          href="/settings/skin"
+          trailing={soon}
+          disabled={preview}
         />
         <ListRow
           title="Nutrition habits"
           detail="Your checkbox list"
-          trailing={<SoonPill />}
-          disabled
+          href="/settings/nutrition"
+          trailing={soon}
+          disabled={preview}
         />
       </Card>
 
       <SectionLabel>Data</SectionLabel>
       <Card className="divide-y">
-        <ListRow
-          title="Export data"
-          detail="Everything you own, as JSON"
-          trailing={<SoonPill />}
-          disabled
-        />
+        {preview ? (
+          <ListRow
+            title="Export data"
+            detail="Everything you own, as JSON"
+            trailing={soon}
+            disabled
+          />
+        ) : (
+          <a href="/api/export" className="block">
+            <ListRow title="Export data" detail="Everything you own, as JSON" />
+          </a>
+        )}
         <ListRow
           title="Delete account"
           detail="Erases all data and photos"
-          trailing={<SoonPill />}
-          disabled
+          href="/settings/delete"
+          trailing={soon}
+          disabled={preview}
           className="text-red"
         />
       </Card>
 
       <SectionLabel>Session</SectionLabel>
       <Card>
-        {isSupabaseConfigured ? (
+        {configured ? (
           <SignOutButton />
         ) : (
           <p className="px-4 py-3.5 text-center text-body text-label-3">
@@ -105,7 +120,7 @@ export default async function SettingsPage() {
       </Card>
 
       <p className="mt-8 text-center text-caption text-label-3">
-        Glow 0.1 · phase 2 preview
+        Glow 0.1 · {configured ? "connected to Supabase" : "phase 2 preview"}
       </p>
     </>
   );

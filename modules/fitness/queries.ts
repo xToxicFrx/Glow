@@ -1,0 +1,77 @@
+import type { createServerSupabase } from "@/lib/supabase/server";
+import { addDays } from "@/lib/dates";
+
+type Supabase = ReturnType<typeof createServerSupabase>;
+
+export type FitnessSession = {
+  id: string;
+  date: string;
+  activity: string | null;
+  durationMinutes: number | null;
+  mobilityDone: boolean;
+  notes: string | null;
+};
+
+export type FitnessGoal = {
+  id: string;
+  name: string;
+  currentStage: number;
+  totalStages: number;
+  stages: { name: string; notes: string }[];
+  achievedAt: string | null;
+};
+
+export async function loadFitnessData(
+  supabase: Supabase,
+  userId: string,
+  todayIso: string,
+) {
+  const [sessionsRes, goalsRes] = await Promise.all([
+    supabase
+      .from("fitness_sessions")
+      .select("id, session_date, activity_type, duration_minutes, mobility_done, notes")
+      .eq("user_id", userId)
+      .gte("session_date", addDays(todayIso, -30))
+      .order("session_date", { ascending: false })
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("fitness_goals")
+      .select("id, skill_name, current_stage, total_stages, stages, achieved_at")
+      .eq("user_id", userId)
+      .order("created_at"),
+  ]);
+
+  const sessions: FitnessSession[] = (sessionsRes.data ?? []).map((s) => ({
+    id: s.id,
+    date: s.session_date,
+    activity: s.activity_type,
+    durationMinutes: s.duration_minutes,
+    mobilityDone: s.mobility_done,
+    notes: s.notes,
+  }));
+
+  const goals: FitnessGoal[] = (goalsRes.data ?? []).map((g) => {
+    const raw = Array.isArray(g.stages) ? g.stages : [];
+    const stages = Array.from({ length: g.total_stages }, (_, i) => {
+      const entry = raw[i];
+      const record =
+        entry && typeof entry === "object" && !Array.isArray(entry)
+          ? (entry as Record<string, unknown>)
+          : {};
+      return {
+        name: typeof record.name === "string" ? record.name : `Stage ${i + 1}`,
+        notes: typeof record.notes === "string" ? record.notes : "",
+      };
+    });
+    return {
+      id: g.id,
+      name: g.skill_name,
+      currentStage: g.current_stage,
+      totalStages: g.total_stages,
+      stages,
+      achievedAt: g.achieved_at,
+    };
+  });
+
+  return { sessions, goals };
+}

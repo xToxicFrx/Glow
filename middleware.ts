@@ -9,7 +9,8 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
+  // /api routes do their own auth and must not be redirected to /login.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:svg|png|jpg|jpeg|woff2)$).*)",
+    "/((?!_next/static|_next/image|api/|favicon.ico|icon.svg|.*\\.(?:svg|png|jpg|jpeg|woff2)$).*)",
   ],
 };

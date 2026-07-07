@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { ChevronRightIcon } from "@/components/icons";
 
@@ -9,6 +10,7 @@ export function ListRow({
   trailing,
   disabled,
   className,
+  href,
 }: {
   title: string;
   detail?: string;
@@ -16,15 +18,11 @@ export function ListRow({
   trailing?: React.ReactNode;
   disabled?: boolean;
   className?: string;
+  /** Renders the row as a navigation link. */
+  href?: string;
 }) {
-  return (
-    <div
-      className={cn(
-        "flex min-h-[52px] items-center gap-3 px-4 py-3",
-        disabled && "opacity-45",
-        className,
-      )}
-    >
+  const content = (
+    <>
       {leading}
       <div className="min-w-0 flex-1">
         <p className="truncate text-body">{title}</p>
@@ -33,8 +31,23 @@ export function ListRow({
         ) : null}
       </div>
       {trailing ?? <ChevronRightIcon size={17} className="shrink-0 text-label-3" />}
-    </div>
+    </>
   );
+
+  const classes = cn(
+    "flex min-h-[52px] items-center gap-3 px-4 py-3",
+    disabled && "opacity-45",
+    className,
+  );
+
+  if (href && !disabled) {
+    return (
+      <Link href={href} className={classes}>
+        {content}
+      </Link>
+    );
+  }
+  return <div className={classes}>{content}</div>;
 }
 
 /** "Phase 3" etc. — marks rows that exist in the design but aren't wired yet. */

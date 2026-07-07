@@ -12,6 +12,8 @@ type ChecklistState = {
   date: string;
   checked: Record<string, boolean>;
   toggle: (id: string) => void;
+  /** Live mode: server truth replaces whatever is stored. */
+  hydrate: (date: string, checked: Record<string, boolean>) => void;
   /** Reset silently when the device crosses midnight (lib/dates.ts owns "today"). */
   ensureToday: () => void;
 };
@@ -23,6 +25,7 @@ export const useChecklist = create<ChecklistState>()(
       checked: {},
       toggle: (id) =>
         set((s) => ({ checked: { ...s.checked, [id]: !s.checked[id] } })),
+      hydrate: (date, checked) => set({ date, checked }),
       ensureToday: () => {
         const today = todayISO();
         if (get().date !== today) set({ date: today, checked: {} });
