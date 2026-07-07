@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* iOS system dark palette (spec §6) — real system values, single dark theme.
+   Module hexes must stay in sync with lib/theme.ts. */
+:root {
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --surface-3: #3a3a3c;
+
+  --label: #ffffff;
+  --label-2: rgba(235, 235, 245, 0.6);
+  --label-3: rgba(235, 235, 245, 0.3);
+  --label-4: rgba(235, 235, 245, 0.14);
+
+  --separator: rgba(84, 84, 88, 0.6);
+
+  --glow: #ffd60a;
+  --blue: #0a84ff;
+  --red: #ff453a;
+
+  --module-style: #ff375f;
+  --module-skin: #64d2ff;
+  --module-fitness: #ff9f0a;
+  --module-nutrition: #30d158;
+
+  color-scheme: dark;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: var(--bg);
+  color: var(--label);
+  overscroll-behavior-y: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* App-like feel: interface text and controls aren't selectable, content is. */
+button,
+a,
+label {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input {
+  -webkit-appearance: none;
+  appearance: none;
+}

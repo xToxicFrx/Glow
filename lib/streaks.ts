@@ -1,0 +1,62 @@
+import type { DaySatisfaction, ModuleId } from "@/lib/types/domain";
+
+// Satisfaction rules — the single definition consumed by streak recompute
+// (phase 4) and the WeekStrip. See docs/PROPOSAL.md §3 for the rationale;
+// notably: a rest day SATISFIES fitness (no streak-shaming, spec §11).
+
+type SkinDay = { requiredStepIds: string[]; completedStepIds: string[] };
+type NutritionDay = { requiredHabitIds: string[]; completedHabitIds: string[] };
+type FitnessDay = { sessions: { mobilityDone: boolean }[] };
+type StyleDay = { fitLogged: boolean; fitRequired: boolean };
+
+function allCompleted(required: string[], completed: string[]): boolean {
+  if (required.length === 0) return false;
+  const done = new Set(completed);
+  return required.every((id) => done.has(id));
+}
+
+export function isSkinSatisfied(day: SkinDay): boolean {
+  return allCompleted(day.requiredStepIds, day.completedStepIds);
+}
+
+export function isNutritionSatisfied(day: NutritionDay): boolean {
+  return allCompleted(day.requiredHabitIds, day.completedHabitIds);
+}
+
+export function isFitnessSatisfied(day: FitnessDay): boolean {
+  return day.sessions.every((s) => s.mobilityDone);
+}
+
+export function isStyleSatisfied(day: StyleDay): boolean {
+  return day.fitRequired ? day.fitLogged : true;
+}
+
+export function isOverallSatisfied(day: DaySatisfaction): boolean {
+  return day.style && day.skin && day.fitness && day.nutrition;
+}
+
+/**
+ * Consecutive satisfied days counted backwards from `today`, where an
+ * unfinished today never breaks the streak (docs/PROPOSAL.md §3).
+ * `satisfiedByDate` is keyed by local ISO date; missing days are unsatisfied.
+ */
+export function currentStreak(
+  satisfiedByDate: ReadonlyMap<string, boolean>,
+  daysOldestFirst: readonly string[],
+): number {
+  let count = 0;
+  for (let i = daysOldestFirst.length - 1; i >= 0; i--) {
+    const date = daysOldestFirst[i];
+    if (date === undefined) break;
+    const satisfied = satisfiedByDate.get(date) ?? false;
+    const isToday = i === daysOldestFirst.length - 1;
+    if (satisfied) {
+      count++;
+    } else if (!isToday) {
+      break;
+    }
+  }
+  return count;
+}
+
+export type { FitnessDay, ModuleId, NutritionDay, SkinDay, StyleDay };

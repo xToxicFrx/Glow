@@ -1,0 +1,45 @@
+// THE day-boundary logic. Every date the app writes or compares goes through
+// here: device-local timezone, midnight rollover (docs/PROPOSAL.md §4.2).
+// Never use Date#toISOString() for log dates — it silently converts to UTC.
+
+/** ISO date (yyyy-mm-dd) in the device's local timezone. */
+export function toLocalISODate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function todayISO(): string {
+  return toLocalISODate(new Date());
+}
+
+export function addDays(iso: string, days: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const date = new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1);
+  date.setDate(date.getDate() + days);
+  return toLocalISODate(date);
+}
+
+/** The 7 days ending today, oldest first — feeds the WeekStrip. */
+export function lastSevenDays(today = todayISO()): string[] {
+  return Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+}
+
+const WEEKDAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"] as const;
+
+export function weekdayLetter(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const day = new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1).getDay();
+  return WEEKDAY_LETTERS[day] ?? "";
+}
+
+/** "Monday, July 7" style header date. */
+export function formatHeaderDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1).toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+}
