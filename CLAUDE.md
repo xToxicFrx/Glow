@@ -13,8 +13,7 @@ All-in-one habit and progress tracker for Style, Skincare, Fitness, and Nutritio
 - `npm run dev` — local dev server
 - `npm run build` — production build
 - `npm run lint` — run before committing
-
-(Adjust these three if your actual package.json scripts differ.)
+- `npm test` — unit tests (vitest; streak/date logic)
 
 ## Architecture
 - `/app` — routes (App Router)
