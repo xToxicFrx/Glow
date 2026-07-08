@@ -26,7 +26,7 @@ All-in-one habit and progress tracker for Style, Skincare, Fitness, and Nutritio
 - `/modules/fitness` — session log, calisthenics skill goals, per-exercise sets (reps/weight)
 - `/modules/nutrition` — habit checkboxes + daily calorie/macro log (see Data rules below — the checkbox layer is not going away, numeric logging is additive)
 - `/modules/body` — weight + measurements log, height (for BMI)
-- `/modules/insights` — pattern/trend dashboard built only from data the user already logs; also the **daily read** (`dailySnapshot.ts` → `dailyRead.actions.ts` → `DailyReadCard.tsx`): a once-per-day, cached AI self-analysis of the user's own recent cross-module data, surfaced on Today as a neutral observation + at most one optional, non-numeric suggestion
+- `/modules/insights` — pattern/trend dashboard built only from data the user already logs; also the **daily read** (`dailySnapshot.ts` → `dailyRead.actions.ts` → `DailyReadCard.tsx`): a once-per-day, cached AI self-analysis of the user's own recent cross-module data, surfaced on Today as a neutral observation + at most one optional, non-numeric suggestion. The suggestion can carry a one-tap `apply` action (add a habit / skin step, idempotent); the card also shows live weight/calorie/lift sparklines (`dailyReadMetrics.ts`), and past reads are logged on Insights (`RecentReads.tsx`)
 - `/modules/plan` — AI-generated routine/skill/habit drafts (OpenAI API via `OPENAI_API_KEY`); always a review-before-save draft, never auto-applied
 
 ## Design rules (apply to every UI task)

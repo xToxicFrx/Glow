@@ -2,9 +2,12 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
 import { Card } from "@/components/ui/Card";
 import { SparkleIcon, RefreshIcon, PlusIcon } from "@/components/icons";
 import { Sparkline } from "@/components/charts/Sparkline";
+import { springSnappy } from "@/lib/motion";
+import { tapHaptic, successHaptic } from "@/lib/haptics";
 import {
   getOrCreateDailyRead,
   refreshDailyRead,
@@ -102,15 +105,17 @@ export function DailyReadView({
           </h3>
         </div>
         {phase === "ready" ? (
-          <button
+          <motion.button
             type="button"
             onClick={onRefresh}
             disabled={refreshing}
+            whileTap={{ scale: 0.88 }}
+            transition={springSnappy}
             aria-label="Refresh today’s read"
             className="-mr-1 flex size-8 items-center justify-center rounded-full text-label-3 disabled:opacity-50"
           >
             <RefreshIcon size={16} className={cn(refreshing && "animate-spin")} />
-          </button>
+          </motion.button>
         ) : null}
       </div>
 
@@ -168,15 +173,17 @@ export function DailyReadView({
                 </div>
 
                 {apply ? (
-                  <button
+                  <motion.button
                     type="button"
                     onClick={onApply}
                     disabled={applyState !== "idle"}
+                    whileTap={applyState === "idle" ? { scale: 0.96 } : undefined}
+                    transition={springSnappy}
                     className={cn(
-                      "mt-2.5 flex items-center gap-1.5 rounded-full py-1.5 pl-2.5 pr-3 text-caption font-medium transition-colors",
+                      "mt-2.5 flex items-center gap-1.5 rounded-full py-1.5 pl-2.5 pr-3 text-caption font-medium",
                       applyState === "applied"
                         ? "bg-surface-2 text-label-2"
-                        : "bg-surface-2 text-label active:bg-surface-3",
+                        : "bg-surface-2 text-label",
                     )}
                   >
                     {applyState === "applied" ? (
@@ -190,7 +197,7 @@ export function DailyReadView({
                         {applyState === "applying" ? "Adding…" : applyLabel(apply.kind)}
                       </>
                     )}
-                  </button>
+                  </motion.button>
                 ) : null}
 
                 {applyError ? (
@@ -260,6 +267,7 @@ export function DailyReadCard() {
   }, []);
 
   function refresh() {
+    tapHaptic();
     setApplyState("idle");
     setApplyError(null);
     startRefresh(async () => {
@@ -270,11 +278,13 @@ export function DailyReadCard() {
   function applySuggestion() {
     const action = content?.suggestion?.apply;
     if (!action || applyState !== "idle") return;
+    tapHaptic();
     setApplyError(null);
     setApplyState("applying");
     void (async () => {
       const res = await applyDailyReadSuggestion(action);
       if (res.ok) {
+        successHaptic();
         setApplyState("applied");
         router.refresh();
       } else {

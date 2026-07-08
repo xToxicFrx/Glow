@@ -126,8 +126,9 @@ export function WelcomeFlow() {
         </p>
         <h1 className="font-display text-display font-bold">Make it yours</h1>
         <p className="mt-2 text-caption text-label-2">
-          These become your daily checklist — everything stays editable in
-          Settings.
+          Set your daily routine below. As you log, Glow reads the patterns and
+          gives you a short, plain-language look at your own week. Everything
+          here stays editable in Settings.
         </p>
       </header>
 
@@ -146,7 +147,8 @@ export function WelcomeFlow() {
         <DraftList items={habits} onChange={setHabits} placeholder="Add a habit" />
       </Card>
       <p className="mt-2 px-1 text-caption text-label-3">
-        Checkboxes only — calories, weight and BMI don’t exist here.
+        These are simple yes/no habits. Numbers like calories or weight are
+        optional and live on their own screens — never mixed into this list.
       </p>
 
       <SectionLabel color={MODULE_COLOR.style}>Style</SectionLabel>

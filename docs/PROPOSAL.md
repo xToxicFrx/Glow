@@ -341,6 +341,17 @@ through. Observations may cite the user's own logged counts ("6 of the last 7
 days"); only forward-looking suggestions are screened. The read is a cache —
 always regenerable from the logs, never source of truth.
 
+The read is also *actionable and alive*: the single suggestion can carry a
+one-tap `apply` action (add a boolean nutrition habit, or an AM/PM skincare
+step), applied idempotently so tapping twice never duplicates — the
+no-numbers rule is re-checked on the applied habit, not just the prose. Below
+the observations the card shows up to three live sparklines (weight, calories,
+most-logged lift) built from the user's own numbers, loaded fresh so they
+reflect what's been logged since the text was written (`dailyReadMetrics.ts`).
+Past reads are kept as a scannable "Recent reads" log on Insights
+(`RecentReads.tsx`) — no new storage, just a read over the same `daily_reads`
+rows. Both AI features run on OpenAI via one `OPENAI_API_KEY`.
+
 ### Guardrail-compliance restatement (v1.1)
 
 - Numeric fields exist, deliberately, per the table above — this is the
