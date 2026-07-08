@@ -1,5 +1,5 @@
 // Shared types + pure guardrail helpers for the daily read (the AI
-// self-analysis surfaced on Today). Kept free of Supabase/Anthropic imports so
+// self-analysis surfaced on Today). Kept free of Supabase/OpenAI imports so
 // it can be unit-tested and imported from both server and client.
 
 import type { ModuleId } from "@/lib/types/domain";

@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { ChevronLeftIcon } from "@/components/icons";
 import { InsightsView } from "@/modules/insights/InsightsView";
+import { RecentReads } from "@/modules/insights/RecentReads";
 import { loadInsightsData } from "@/modules/insights/queries";
+import { loadDailyReadHistory } from "@/modules/insights/dailyReadHistory";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { todayInTimeZone } from "@/lib/dates";
@@ -42,12 +44,20 @@ export default async function InsightsPage() {
   if (!user) redirect("/login");
 
   const todayIso = todayInTimeZone(cookies().get("glow-tz")?.value);
-  const data = await loadInsightsData(supabase, user.id, todayIso);
+  const [data, reads] = await Promise.all([
+    loadInsightsData(supabase, user.id, todayIso),
+    loadDailyReadHistory(supabase, user.id),
+  ]);
 
   return (
     <>
       {back}
       <ScreenHeader eyebrow="Patterns in your data" title="Insights" />
+      {reads.length > 0 ? (
+        <div className="mb-7">
+          <RecentReads reads={reads} todayIso={todayIso} />
+        </div>
+      ) : null}
       <InsightsView data={data} />
     </>
   );

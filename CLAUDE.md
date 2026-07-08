@@ -27,7 +27,7 @@ All-in-one habit and progress tracker for Style, Skincare, Fitness, and Nutritio
 - `/modules/nutrition` — habit checkboxes + daily calorie/macro log (see Data rules below — the checkbox layer is not going away, numeric logging is additive)
 - `/modules/body` — weight + measurements log, height (for BMI)
 - `/modules/insights` — pattern/trend dashboard built only from data the user already logs; also the **daily read** (`dailySnapshot.ts` → `dailyRead.actions.ts` → `DailyReadCard.tsx`): a once-per-day, cached AI self-analysis of the user's own recent cross-module data, surfaced on Today as a neutral observation + at most one optional, non-numeric suggestion
-- `/modules/plan` — AI-generated routine/skill/habit drafts (Anthropic API via `ANTHROPIC_API_KEY`); always a review-before-save draft, never auto-applied
+- `/modules/plan` — AI-generated routine/skill/habit drafts (OpenAI API via `OPENAI_API_KEY`); always a review-before-save draft, never auto-applied
 
 ## Design rules (apply to every UI task)
 - DESIGN_VARIANCE 8, MOTION_INTENSITY 6, VISUAL_DENSITY 4

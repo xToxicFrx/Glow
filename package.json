@@ -16,7 +16,6 @@
     "cap:open:android": "cap open android"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.110.0",
     "@capacitor/app": "^7.1.2",
     "@capacitor/core": "^7.0.0",
     "@capacitor/haptics": "^7.0.0",
@@ -27,6 +26,7 @@
     "@supabase/supabase-js": "^2.45.0",
     "framer-motion": "^11.11.0",
     "next": "^14.2.15",
+    "openai": "^6.45.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "server-only": "^0.0.1",

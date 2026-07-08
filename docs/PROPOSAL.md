@@ -305,8 +305,8 @@ instead.
 
 **AI-generated plans** (`modules/plan/`): the user describes a goal in free
 text, picks an area (fitness skill / skin routine / nutrition habits), and
-`claude-opus-4-8` (Anthropic API, `output_config.format` structured output
-via a Zod schema) drafts a starting structure in the *same shapes* the app
+OpenAI (`gpt-4o`, `chat.completions.parse` structured output via a Zod schema
++ `zodResponseFormat`) drafts a starting structure in the *same shapes* the app
 already had — ordered skill stages, ordered routine steps, habit names. It
 never touches the numeric layer: no prescribed calorie targets, no "ideal
 weight," nothing that infers a number *for* the user — that would cross from
@@ -324,7 +324,8 @@ just store what you enter. Once a day it assembles a compact snapshot of the
 user's OWN recent cross-module data — per-module completion over the last
 week/two weeks, current streaks, a weekday-slip flag, and (where logged)
 nutrition frequency, a weight direction, and the most-logged lift — and asks
-`claude-opus-4-8` (structured output via Zod) for a calm, plain-language read:
+OpenAI (`gpt-4o`, structured output via `zodResponseFormat`) for a calm,
+plain-language read:
 a one-line headline, 1–3 neutral observations, and *at most one* optional,
 non-prescriptive suggestion. It's surfaced on Today, generated once and cached
 per day in `daily_reads` (keyed by user × date, with a snapshot signature so a
@@ -357,3 +358,8 @@ always regenerable from the logs, never source of truth.
   at most one optional non-numeric suggestion, and a code-level backstop
   (`isNutritionPrescription`) on top of the prompt. It only ever reflects the
   user's own logged data back — it never sets a target.
+- Both AI surfaces (plan drafts + daily read) run on **OpenAI** via a single
+  `OPENAI_API_KEY` — `chat.completions.parse` with `zodResponseFormat` (model
+  `gpt-4o`, swappable via a `MODEL` constant in each action). Array-length
+  bounds are enforced in code, not the schema, since OpenAI strict structured
+  outputs reject `minItems`/`maxItems`.

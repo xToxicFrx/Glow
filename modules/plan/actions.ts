@@ -1,22 +1,27 @@
 "use server";
 
-import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import OpenAI from "openai";
+import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { fail, ok, type ActionResult } from "@/lib/server/require-user";
 
 export type PlanArea = "fitness" | "skin" | "nutrition";
 
+// Any structured-outputs-capable OpenAI model works; swap here to change it.
+const MODEL = "gpt-4o";
+
+// OpenAI strict structured outputs reject array minItems/maxItems, so the
+// length bounds below are enforced in code after parsing, not in the schema.
 const FitnessPlanSchema = z.object({
   skillName: z.string(),
-  stages: z.array(z.string()).min(2).max(10),
+  stages: z.array(z.string()),
 });
 const SkinPlanSchema = z.object({
-  amSteps: z.array(z.string()).max(8),
-  pmSteps: z.array(z.string()).max(8),
+  amSteps: z.array(z.string()),
+  pmSteps: z.array(z.string()),
 });
 const NutritionPlanSchema = z.object({
-  habits: z.array(z.string()).min(1).max(8),
+  habits: z.array(z.string()),
 });
 
 export type FitnessPlanDraft = z.infer<typeof FitnessPlanSchema>;
@@ -30,14 +35,14 @@ own words; you propose a reasonable, generic starting structure they will
 review and edit themselves before anything is saved.
 
 Rules:
-- Fitness: break a skill into an ordered progression of concrete, learnable
+- Fitness: break a skill into an ordered progression of 2–10 concrete, learnable
   stages (easiest first). Use short stage names (e.g. "Tuck hold", "Negatives"),
   not paragraphs.
 - Skin: propose an ordered AM and/or PM routine as short step names (e.g.
   "Cleanser", "Vitamin C", "SPF"), standard dermatology-adjacent ordering
-  (cleanse before treat before moisturize before sun protection). Never
-  suggest a specific brand or medical-grade product.
-- Nutrition: propose short, checkable YES/NO habit statements (e.g. "Ate
+  (cleanse before treat before moisturize before sun protection). Up to 8 steps
+  each. Never suggest a specific brand or medical-grade product.
+- Nutrition: propose 1–8 short, checkable YES/NO habit statements (e.g. "Ate
   protein at each meal"). NEVER include a number, a calorie, weight, macro
   target, or portion size — Glow's nutrition tracking is boolean habits only,
   by hard product rule. A habit like "Ate under 2000 calories" is invalid;
@@ -63,45 +68,53 @@ export async function generatePlanDraft(input: {
     const goal = input.goal.trim();
     if (!goal || goal.length > 500) throw new Error("Describe your goal in a sentence or two");
 
-    const apiKey = process.env.ANTHROPIC_API_KEY;
+    const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) {
-      throw new Error("AI plan generation isn't configured (ANTHROPIC_API_KEY is not set)");
+      throw new Error("AI plan generation isn't configured (OPENAI_API_KEY is not set)");
     }
 
-    const client = new Anthropic({ apiKey });
+    const client = new OpenAI({ apiKey });
     const schema = schemaFor(input.area);
 
-    const response = await client.messages.parse({
-      model: "claude-opus-4-8",
-      max_tokens: 2048,
-      thinking: { type: "adaptive" },
-      output_config: { format: zodOutputFormat(schema), effort: "medium" },
-      system: SYSTEM_PROMPT,
+    const completion = await client.chat.completions.parse({
+      model: MODEL,
+      max_tokens: 1024,
       messages: [
-        {
-          role: "user",
-          content: `Area: ${input.area}\nGoal: ${goal}`,
-        },
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: `Area: ${input.area}\nGoal: ${goal}` },
       ],
+      response_format: zodResponseFormat(schema, "plan_draft"),
     });
 
-    if (response.stop_reason === "refusal") {
+    const message = completion.choices[0]?.message;
+    if (message?.refusal) {
       throw new Error("Couldn't draft a plan for that — try rephrasing your goal.");
     }
-    if (!response.parsed_output) {
+    const parsed = message?.parsed;
+    if (!parsed) {
       throw new Error("The draft didn't come back in the expected shape — try again.");
     }
 
-    // Enforce the nutrition no-numbers rule structurally, not just via prompt.
-    if (input.area === "nutrition") {
-      const draft = response.parsed_output as NutritionPlanDraft;
-      draft.habits = draft.habits.filter((h) => !/\d/.test(h));
+    if (input.area === "fitness") {
+      const draft = parsed as FitnessPlanDraft;
+      draft.stages = draft.stages.slice(0, 10);
+      if (draft.stages.length < 2) {
+        throw new Error("Couldn't draft a staged progression for that — try rephrasing.");
+      }
+    } else if (input.area === "skin") {
+      const draft = parsed as SkinPlanDraft;
+      draft.amSteps = draft.amSteps.slice(0, 8);
+      draft.pmSteps = draft.pmSteps.slice(0, 8);
+    } else {
+      // Enforce the nutrition no-numbers rule structurally, not just via prompt.
+      const draft = parsed as NutritionPlanDraft;
+      draft.habits = draft.habits.filter((h) => !/\d/.test(h)).slice(0, 8);
       if (draft.habits.length === 0) {
         throw new Error("Couldn't draft numeric-free habits for that goal — try rephrasing.");
       }
     }
 
-    return ok(response.parsed_output);
+    return ok(parsed);
   } catch (e) {
     return fail(e);
   }

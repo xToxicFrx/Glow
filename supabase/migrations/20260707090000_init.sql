@@ -319,7 +319,7 @@ create index body_metrics_user_date_idx
 -- daily_reads — cached daily self-analysis, one row per user × day (v1.1)
 -- ----------------------------------------------------------------------------
 -- content is generated from the user's OWN recent logged data (see
--- modules/insights/dailySnapshot.ts) via the Anthropic API and cached here so
+-- modules/insights/dailySnapshot.ts) via the OpenAI API and cached here so
 -- a given day's read is stable and costs one generation, not one per visit.
 -- data_signature is a cheap hash of the snapshot the read was built from, so a
 -- manual refresh can skip regeneration when nothing material has changed.

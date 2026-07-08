@@ -1,7 +1,7 @@
 "use server";
 
-import Anthropic from "@anthropic-ai/sdk";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import OpenAI from "openai";
+import { zodResponseFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import { cookies } from "next/headers";
 import { requireUser, fail, ok, type ActionResult } from "@/lib/server/require-user";
@@ -22,13 +22,16 @@ export type DailyReadResult =
   | { status: "ready"; content: DailyReadContent }
   | { status: "insufficient" };
 
+// Any structured-outputs-capable OpenAI model works; swap here to change it.
+const MODEL = "gpt-4o";
+const MAX_OBSERVATIONS = 3;
+
 const ModuleEnum = z.enum(["style", "skin", "fitness", "nutrition", "overall"]);
+// No array min/max here: OpenAI strict structured outputs reject
+// minItems/maxItems, so the 1–3 bound is enforced in code after parsing.
 const DailyReadSchema = z.object({
   headline: z.string(),
-  observations: z
-    .array(z.object({ module: ModuleEnum, text: z.string() }))
-    .min(1)
-    .max(3),
+  observations: z.array(z.object({ module: ModuleEnum, text: z.string() })),
   suggestion: z.object({ module: ModuleEnum, text: z.string() }).nullable(),
 });
 
@@ -45,6 +48,7 @@ Voice:
 - Warm, plain, second person ("you") — a thoughtful friend who actually looked
   at your log, not a coach barking targets. No hype, no streak-pressure.
 - Short. A one-line headline, 1–3 observations, and optionally one suggestion.
+  Give AT MOST 3 observations.
 
 Hard rules — product guardrails, not style preferences:
 - NEVER prescribe a number for the person: no calorie target, no macro target,
@@ -64,19 +68,17 @@ Hard rules — product guardrails, not style preferences:
 
 /** Call the model, validate, and apply the nutrition no-numbers backstop. */
 async function generate(snapshot: DailySnapshot): Promise<DailyReadContent> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
-    throw new Error("Daily read isn't configured (ANTHROPIC_API_KEY is not set)");
+    throw new Error("Daily read isn't configured (OPENAI_API_KEY is not set)");
   }
 
-  const client = new Anthropic({ apiKey });
-  const response = await client.messages.parse({
-    model: "claude-opus-4-8",
-    max_tokens: 1024,
-    thinking: { type: "adaptive" },
-    output_config: { format: zodOutputFormat(DailyReadSchema), effort: "low" },
-    system: SYSTEM_PROMPT,
+  const client = new OpenAI({ apiKey });
+  const completion = await client.chat.completions.parse({
+    model: MODEL,
+    max_tokens: 700,
     messages: [
+      { role: "system", content: SYSTEM_PROMPT },
       {
         role: "user",
         content: `Today is ${snapshot.weekday}. Here is the snapshot of my own data:\n\n${JSON.stringify(
@@ -84,16 +86,26 @@ async function generate(snapshot: DailySnapshot): Promise<DailyReadContent> {
         )}`,
       },
     ],
+    response_format: zodResponseFormat(DailyReadSchema, "daily_read"),
   });
 
-  if (response.stop_reason === "refusal") {
+  const message = completion.choices[0]?.message;
+  if (message?.refusal) {
     throw new Error("Couldn't put together a read for today — try again later.");
   }
-  if (!response.parsed_output) {
+  const parsed = message?.parsed;
+  if (!parsed) {
     throw new Error("The read didn't come back in the expected shape — try again.");
   }
 
-  const content = response.parsed_output as DailyReadContent;
+  const content: DailyReadContent = {
+    headline: parsed.headline,
+    observations: parsed.observations.slice(0, MAX_OBSERVATIONS),
+    suggestion: parsed.suggestion,
+  };
+  if (content.observations.length === 0) {
+    throw new Error("The read came back empty — try again.");
+  }
 
   // Structural backstop for the nutrition no-numbers rule: drop a suggestion
   // that slipped a calorie/macro/weight target past the prompt. Observations
