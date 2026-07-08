@@ -20,12 +20,13 @@ All-in-one habit and progress tracker for Style, Skincare, Fitness, and Nutritio
 - `/components` — shared UI components, incl. `/components/charts` (dataviz-skill-compliant Line/Weekday charts)
 - `/lib/supabase` — Supabase client setup (browser + server clients)
 - `/lib/insights.ts`, `/lib/health.ts` — pure computation for the Insights page (weekday patterns, trends, BMI)
+- `/lib/dailyRead.ts` — pure types + guardrail helpers for the AI daily read (snapshot signature hash, nutrition no-numbers backstop)
 - `/modules/style` — fit-of-the-day, wishlist, sewing project tracker
 - `/modules/skin` — AM/PM routines + streaks
 - `/modules/fitness` — session log, calisthenics skill goals, per-exercise sets (reps/weight)
 - `/modules/nutrition` — habit checkboxes + daily calorie/macro log (see Data rules below — the checkbox layer is not going away, numeric logging is additive)
 - `/modules/body` — weight + measurements log, height (for BMI)
-- `/modules/insights` — pattern/trend dashboard built only from data the user already logs
+- `/modules/insights` — pattern/trend dashboard built only from data the user already logs; also the **daily read** (`dailySnapshot.ts` → `dailyRead.actions.ts` → `DailyReadCard.tsx`): a once-per-day, cached AI self-analysis of the user's own recent cross-module data, surfaced on Today as a neutral observation + at most one optional, non-numeric suggestion
 - `/modules/plan` — AI-generated routine/skill/habit drafts (Anthropic API via `ANTHROPIC_API_KEY`); always a review-before-save draft, never auto-applied
 
 ## Design rules (apply to every UI task)

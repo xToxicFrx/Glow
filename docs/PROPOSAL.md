@@ -317,6 +317,29 @@ before it ever reaches the client. Nothing is saved until the user reviews
 the draft (reusing `EditableList` with local, not server, state) and confirms
 — same "propose, then go-ahead" pattern this whole build has followed.
 
+**Daily read** (`modules/insights/dailySnapshot.ts` +
+`dailyRead.actions.ts` + `DailyReadCard.tsx`, guardrail helpers in
+`lib/dailyRead.ts`): the piece that makes the app *analyze for you* rather than
+just store what you enter. Once a day it assembles a compact snapshot of the
+user's OWN recent cross-module data — per-module completion over the last
+week/two weeks, current streaks, a weekday-slip flag, and (where logged)
+nutrition frequency, a weight direction, and the most-logged lift — and asks
+`claude-opus-4-8` (structured output via Zod) for a calm, plain-language read:
+a one-line headline, 1–3 neutral observations, and *at most one* optional,
+non-prescriptive suggestion. It's surfaced on Today, generated once and cached
+per day in `daily_reads` (keyed by user × date, with a snapshot signature so a
+manual refresh skips a wasted API call when nothing changed), and gated by a
+`hasEnoughData` check so a brand-new user with almost no history doesn't burn a
+generation on manufactured filler. This is where the tone the user chose lives
+— "observation + gentle suggestion," never a coach barking targets — so the
+guardrails are enforced structurally, not just by prompt: the system prompt
+bans scores/grades/guilt and numeric prescriptions, and
+`isNutritionPrescription` is a second, code-level backstop that nulls out any
+nutrition/overall suggestion that still slips a calorie/macro/weight target
+through. Observations may cite the user's own logged counts ("6 of the last 7
+days"); only forward-looking suggestions are screened. The read is a cache —
+always regenerable from the logs, never source of truth.
+
 ### Guardrail-compliance restatement (v1.1)
 
 - Numeric fields exist, deliberately, per the table above — this is the
@@ -329,3 +352,8 @@ the draft (reusing `EditableList` with local, not server, state) and confirms
   trends are shown as lines and numbers, not red/green.
 - AI-generated content is always a draft the user edits and explicitly saves
   — never auto-applied to the live routine/goals/habits.
+- The daily read is the one AI surface that appears without being asked for,
+  so its guardrails are the strictest: observation-first, no score/grade/guilt,
+  at most one optional non-numeric suggestion, and a code-level backstop
+  (`isNutritionPrescription`) on top of the prompt. It only ever reflects the
+  user's own logged data back — it never sets a target.

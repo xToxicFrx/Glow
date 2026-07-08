@@ -316,6 +316,36 @@ create index body_metrics_user_date_idx
 
 
 -- ----------------------------------------------------------------------------
+-- daily_reads — cached daily self-analysis, one row per user × day (v1.1)
+-- ----------------------------------------------------------------------------
+-- content is generated from the user's OWN recent logged data (see
+-- modules/insights/dailySnapshot.ts) via the Anthropic API and cached here so
+-- a given day's read is stable and costs one generation, not one per visit.
+-- data_signature is a cheap hash of the snapshot the read was built from, so a
+-- manual refresh can skip regeneration when nothing material has changed.
+-- Still-standing §11 guardrail: the read is a neutral observation plus at most
+-- one optional, non-prescriptive suggestion — never a score, grade, or numeric
+-- target. Safe to truncate: it is a cache, always regenerable from the logs.
+
+create table public.daily_reads (
+  id             uuid primary key default gen_random_uuid(),
+  user_id        uuid not null references auth.users (id) on delete cascade,
+  read_date      date not null,
+  content        jsonb not null,
+  data_signature text not null default '',
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  constraint daily_reads_one_per_day unique (user_id, read_date)
+);
+
+comment on table public.daily_reads is
+  'Cache of the AI daily read; rebuilt on demand from the user''s own logs. Never source of truth — safe to truncate and regenerate.';
+
+create index daily_reads_user_date_idx
+  on public.daily_reads (user_id, read_date desc);
+
+
+-- ----------------------------------------------------------------------------
 -- streaks — denormalized cache, one row per user × module
 -- ----------------------------------------------------------------------------
 -- Always recomputable from daily_logs + fitness_sessions + style_items
@@ -363,6 +393,8 @@ create trigger set_updated_at before update on public.nutrition_logs
   for each row execute function public.set_updated_at();
 create trigger set_updated_at before update on public.body_metrics
   for each row execute function public.set_updated_at();
+create trigger set_updated_at before update on public.daily_reads
+  for each row execute function public.set_updated_at();
 create trigger set_updated_at before update on public.streaks
   for each row execute function public.set_updated_at();
 
@@ -384,6 +416,7 @@ alter table public.fitness_sets       enable row level security;
 alter table public.nutrition_habits   enable row level security;
 alter table public.nutrition_logs     enable row level security;
 alter table public.body_metrics       enable row level security;
+alter table public.daily_reads        enable row level security;
 alter table public.streaks            enable row level security;
 
 create policy user_settings_owner on public.user_settings
@@ -437,6 +470,11 @@ create policy nutrition_logs_owner on public.nutrition_logs
   with check (user_id = (select auth.uid()));
 
 create policy body_metrics_owner on public.body_metrics
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+create policy daily_reads_owner on public.daily_reads
   for all to authenticated
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));

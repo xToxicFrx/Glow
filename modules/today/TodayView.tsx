@@ -15,6 +15,7 @@ import {
   SparkleIcon,
 } from "@/components/icons";
 import { GlowHero } from "@/modules/today/GlowHero";
+import { DailyReadCard } from "@/modules/insights/DailyReadCard";
 import { PlanGenerator } from "@/modules/plan/PlanGenerator";
 import {
   toggleHabit,
@@ -214,6 +215,12 @@ export function TodayView({ data }: { data: TodayData }) {
       <div className="mt-4">
         <WeekStrip days={days} todayIso={data.date} />
       </div>
+
+      {data.live ? (
+        <div className="mt-4">
+          <DailyReadCard />
+        </div>
+      ) : null}
 
       <Link
         href="/insights"

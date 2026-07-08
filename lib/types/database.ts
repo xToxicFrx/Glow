@@ -303,6 +303,27 @@ export type Database = {
         };
         Relationships: [];
       };
+      daily_reads: {
+        Row: {
+          id: string;
+          user_id: string;
+          read_date: string;
+          content: Json;
+          data_signature: string;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          user_id: string;
+          read_date: string;
+          content: Json;
+          data_signature?: string;
+        };
+        Update: {
+          content?: Json;
+          data_signature?: string;
+        };
+        Relationships: [];
+      };
       streaks: {
         Row: {
           user_id: string;
