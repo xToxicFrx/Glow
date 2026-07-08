@@ -4,12 +4,14 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { SparkleIcon, RefreshIcon, PlusIcon } from "@/components/icons";
+import { Sparkline } from "@/components/charts/Sparkline";
 import {
   getOrCreateDailyRead,
   refreshDailyRead,
   applyDailyReadSuggestion,
   type DailyReadResult,
 } from "@/modules/insights/dailyRead.actions";
+import type { DailyReadMetrics, Spark } from "@/modules/insights/dailyReadMetrics";
 import type { DailyReadContent, DailyReadModule } from "@/lib/dailyRead";
 import type { ActionResult } from "@/lib/server/require-user";
 import { MODULE_COLOR, GLOW } from "@/lib/theme";
@@ -30,6 +32,38 @@ function Dot({ module }: { module: DailyReadModule }) {
   );
 }
 
+function formatSpark(s: Spark): string {
+  const v = s.values[s.values.length - 1] ?? 0;
+  const num = s.unit === "kg" ? (Math.round(v * 10) / 10).toString() : Math.round(v).toString();
+  return s.unit ? `${num} ${s.unit}` : num;
+}
+
+/** Up to three tiny trend tiles from the user's own logged numbers. */
+function MetricTiles({ metrics }: { metrics: DailyReadMetrics | null }) {
+  const sparks = [metrics?.weight, metrics?.calories, metrics?.lift].filter(
+    (s): s is Spark => s != null,
+  );
+  if (sparks.length === 0) return null;
+
+  return (
+    <div className="mt-3.5 flex gap-4 border-t pt-3">
+      {sparks.map((s) => (
+        <div key={s.label} className="min-w-0 flex-1">
+          <p className="truncate text-caption2 font-medium uppercase tracking-[0.06em] text-label-3">
+            {s.label}
+          </p>
+          <div className="mt-1">
+            <Sparkline values={s.values} />
+          </div>
+          <p className="mt-0.5 text-caption tabular-nums text-label-2">
+            {formatSpark(s)}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 type ApplyState = "idle" | "applying" | "applied";
 
 /** Presentational — no data fetching, so every state is easy to preview/test. */
@@ -39,6 +73,7 @@ export function DailyReadView({
   error,
   refreshing,
   onRefresh,
+  metrics = null,
   applyState = "idle",
   applyError = null,
   onApply,
@@ -48,6 +83,7 @@ export function DailyReadView({
   error: string | null;
   refreshing: boolean;
   onRefresh: () => void;
+  metrics?: DailyReadMetrics | null;
   applyState?: ApplyState;
   applyError?: string | null;
   onApply?: () => void;
@@ -116,6 +152,8 @@ export function DailyReadView({
                 </li>
               ))}
             </ul>
+
+            <MetricTiles metrics={metrics} />
 
             {content.suggestion ? (
               <div className="mt-3.5 border-t pt-3">
@@ -189,6 +227,7 @@ export function DailyReadCard() {
   const router = useRouter();
   const [phase, setPhase] = useState<DailyReadPhase>("loading");
   const [content, setContent] = useState<DailyReadContent | null>(null);
+  const [metrics, setMetrics] = useState<DailyReadMetrics | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, startRefresh] = useTransition();
   const [applyState, setApplyState] = useState<ApplyState>("idle");
@@ -206,6 +245,7 @@ export function DailyReadCard() {
       return;
     }
     setContent(res.data.content);
+    setMetrics(res.data.metrics);
     setError(null);
     setApplyState("idle");
     setPhase("ready");
@@ -251,6 +291,7 @@ export function DailyReadCard() {
       error={error}
       refreshing={refreshing}
       onRefresh={refresh}
+      metrics={metrics}
       applyState={applyState}
       applyError={applyError}
       onApply={applySuggestion}

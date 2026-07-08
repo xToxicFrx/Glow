@@ -13,6 +13,10 @@ import {
   type DailySnapshot,
 } from "@/modules/insights/dailySnapshot";
 import {
+  loadDailyReadMetrics,
+  type DailyReadMetrics,
+} from "@/modules/insights/dailyReadMetrics";
+import {
   signatureOf,
   isNutritionPrescription,
   normalizeApply,
@@ -24,7 +28,7 @@ import { addHabits } from "@/modules/nutrition/actions";
 import { addSkinSteps } from "@/modules/skin/actions";
 
 export type DailyReadResult =
-  | { status: "ready"; content: DailyReadContent }
+  | { status: "ready"; content: DailyReadContent; metrics: DailyReadMetrics }
   | { status: "insufficient" };
 
 // Any structured-outputs-capable OpenAI model works; swap here to change it.
@@ -165,6 +169,21 @@ async function persist(
 }
 
 /**
+ * Build a ready result, attaching live sparkline metrics. Metrics are loaded
+ * fresh (not cached with the read text) so they reflect what you've logged
+ * since the read was written.
+ */
+async function readyResult(
+  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
+  userId: string,
+  todayIso: string,
+  content: DailyReadContent,
+): Promise<ActionResult<DailyReadResult>> {
+  const metrics = await loadDailyReadMetrics(supabase, userId, todayIso);
+  return ok({ status: "ready", content, metrics });
+}
+
+/**
  * Today's read — served from cache if it already exists, otherwise generated
  * once and stored. Returns "insufficient" (without spending a generation) when
  * there isn't enough logged data to say anything honest yet.
@@ -181,7 +200,7 @@ export async function getOrCreateDailyRead(): Promise<ActionResult<DailyReadResu
       .eq("read_date", todayIso)
       .maybeSingle();
     if (existing) {
-      return ok({ status: "ready", content: existing.content as DailyReadContent });
+      return readyResult(supabase, user.id, todayIso, existing.content as DailyReadContent);
     }
 
     const snapshot = await buildDailySnapshot(supabase, user.id, todayIso);
@@ -189,7 +208,7 @@ export async function getOrCreateDailyRead(): Promise<ActionResult<DailyReadResu
 
     const content = await generate(snapshot);
     await persist(supabase, user.id, todayIso, content, signatureOf(snapshot));
-    return ok({ status: "ready", content });
+    return readyResult(supabase, user.id, todayIso, content);
   } catch (e) {
     return fail(e);
   }
@@ -215,12 +234,12 @@ export async function refreshDailyRead(): Promise<ActionResult<DailyReadResult>>
       .eq("read_date", todayIso)
       .maybeSingle();
     if (existing && existing.data_signature === signature) {
-      return ok({ status: "ready", content: existing.content as DailyReadContent });
+      return readyResult(supabase, user.id, todayIso, existing.content as DailyReadContent);
     }
 
     const content = await generate(snapshot);
     await persist(supabase, user.id, todayIso, content, signature);
-    return ok({ status: "ready", content });
+    return readyResult(supabase, user.id, todayIso, content);
   } catch (e) {
     return fail(e);
   }
