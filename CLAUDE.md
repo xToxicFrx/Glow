@@ -17,12 +17,16 @@ All-in-one habit and progress tracker for Style, Skincare, Fitness, and Nutritio
 
 ## Architecture
 - `/app` — routes (App Router)
-- `/components` — shared UI components
+- `/components` — shared UI components, incl. `/components/charts` (dataviz-skill-compliant Line/Weekday charts)
 - `/lib/supabase` — Supabase client setup (browser + server clients)
+- `/lib/insights.ts`, `/lib/health.ts` — pure computation for the Insights page (weekday patterns, trends, BMI)
 - `/modules/style` — fit-of-the-day, wishlist, sewing project tracker
 - `/modules/skin` — AM/PM routines + streaks
-- `/modules/fitness` — session log + calisthenics skill goals
-- `/modules/nutrition` — habit checkboxes only
+- `/modules/fitness` — session log, calisthenics skill goals, per-exercise sets (reps/weight)
+- `/modules/nutrition` — habit checkboxes + daily calorie/macro log (see Data rules below — the checkbox layer is not going away, numeric logging is additive)
+- `/modules/body` — weight + measurements log, height (for BMI)
+- `/modules/insights` — pattern/trend dashboard built only from data the user already logs
+- `/modules/plan` — AI-generated routine/skill/habit drafts (Anthropic API via `ANTHROPIC_API_KEY`); always a review-before-save draft, never auto-applied
 
 ## Design rules (apply to every UI task)
 - DESIGN_VARIANCE 8, MOTION_INTENSITY 6, VISUAL_DENSITY 4
@@ -32,12 +36,12 @@ All-in-one habit and progress tracker for Style, Skincare, Fitness, and Nutritio
 - Never use the Inter font
 - Never use `h-screen`
 - Never produce a generic templated SaaS dashboard layout
+- Any chart: follow the dataviz skill (form → color → validate palette → marks → interaction → accessibility pass) — see `/components/charts` for the established pattern (module colors for single-series module charts, validated blue/yellow/orange for cross-cutting multi-series trends)
 
-## Data rules (non-negotiable)
-- Never add calorie, weight, or BMI fields anywhere in schema or UI — nutrition tracking is habit-checkboxes only
-- Every Supabase table is user-scoped with Row Level Security from the first migration
-- Photos live in a private Storage bucket with signed URLs — never public
-- No social/feed feature in v1
+## Data rules
+- **v1.1 update:** the original "no calorie/weight/BMI ever" rule was a deliberate v1 decision by this app's user, and was just as deliberately reversed to enable pattern-based insights and AI-drafted plans. Numeric tracking now exists: `nutrition_logs` (daily calories/macros — coexists with the original habit-checkbox layer, doesn't replace it), `body_metrics` (weight, waist/chest/hip; height lives on `user_settings` for BMI), `fitness_sets` (reps/weight per exercise per session). See `docs/PROPOSAL.md` "Amendment: numeric tracking + insights" for the full rationale.
+- **What still holds, unchanged:** every Supabase table is user-scoped with Row Level Security from the first migration; photos live in a private Storage bucket with signed URLs, never public; no social/feed feature; **no dark patterns** — the new numeric data is surfaced as neutral trends (a line, a number, a plain-language label), never color-coded judgment, health-scored, or punitive copy. This last rule is why `lib/health.ts`'s `bmiCategory()` returns "Typical range" / "Above typical range" instead of "healthy" / "overweight".
+- If you're ever unsure whether a new numeric field belongs: it's fine as long as it's optional, user-entered, and displayed neutrally. What's still off the table: anything that infers or targets a number *for* the user (a prescribed calorie target, an auto-computed "ideal weight") — that crosses from logging into coaching, which §7.4's fitness log philosophy still rejects for the numeric layer too.
 
 ## Conventions
 - 2-space indentation

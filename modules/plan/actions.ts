@@ -1,0 +1,108 @@
+"use server";
+
+import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { z } from "zod";
+import { fail, ok, type ActionResult } from "@/lib/server/require-user";
+
+export type PlanArea = "fitness" | "skin" | "nutrition";
+
+const FitnessPlanSchema = z.object({
+  skillName: z.string(),
+  stages: z.array(z.string()).min(2).max(10),
+});
+const SkinPlanSchema = z.object({
+  amSteps: z.array(z.string()).max(8),
+  pmSteps: z.array(z.string()).max(8),
+});
+const NutritionPlanSchema = z.object({
+  habits: z.array(z.string()).min(1).max(8),
+});
+
+export type FitnessPlanDraft = z.infer<typeof FitnessPlanSchema>;
+export type SkinPlanDraft = z.infer<typeof SkinPlanSchema>;
+export type NutritionPlanDraft = z.infer<typeof NutritionPlanSchema>;
+export type PlanDraft = FitnessPlanDraft | SkinPlanDraft | NutritionPlanDraft;
+
+const SYSTEM_PROMPT = `You draft structure — not medical, dermatological, or nutritional advice — for a
+personal habit-tracking app called Glow. The user describes a goal in their
+own words; you propose a reasonable, generic starting structure they will
+review and edit themselves before anything is saved.
+
+Rules:
+- Fitness: break a skill into an ordered progression of concrete, learnable
+  stages (easiest first). Use short stage names (e.g. "Tuck hold", "Negatives"),
+  not paragraphs.
+- Skin: propose an ordered AM and/or PM routine as short step names (e.g.
+  "Cleanser", "Vitamin C", "SPF"), standard dermatology-adjacent ordering
+  (cleanse before treat before moisturize before sun protection). Never
+  suggest a specific brand or medical-grade product.
+- Nutrition: propose short, checkable YES/NO habit statements (e.g. "Ate
+  protein at each meal"). NEVER include a number, a calorie, weight, macro
+  target, or portion size — Glow's nutrition tracking is boolean habits only,
+  by hard product rule. A habit like "Ate under 2000 calories" is invalid;
+  rewrite it as a non-numeric equivalent or omit it.
+- If the goal implies something requiring real medical, dermatological, or
+  injury-specific guidance (a skin condition, an existing injury, a health
+  condition), keep the structure generic and skip anything that requires
+  professional judgment you don't have.
+- Stay generic and skimmable. The user edits before saving — draft a
+  reasonable starting point, not a finished prescription.`;
+
+function schemaFor(area: PlanArea) {
+  if (area === "fitness") return FitnessPlanSchema;
+  if (area === "skin") return SkinPlanSchema;
+  return NutritionPlanSchema;
+}
+
+export async function generatePlanDraft(input: {
+  area: PlanArea;
+  goal: string;
+}): Promise<ActionResult<PlanDraft>> {
+  try {
+    const goal = input.goal.trim();
+    if (!goal || goal.length > 500) throw new Error("Describe your goal in a sentence or two");
+
+    const apiKey = process.env.ANTHROPIC_API_KEY;
+    if (!apiKey) {
+      throw new Error("AI plan generation isn't configured (ANTHROPIC_API_KEY is not set)");
+    }
+
+    const client = new Anthropic({ apiKey });
+    const schema = schemaFor(input.area);
+
+    const response = await client.messages.parse({
+      model: "claude-opus-4-8",
+      max_tokens: 2048,
+      thinking: { type: "adaptive" },
+      output_config: { format: zodOutputFormat(schema), effort: "medium" },
+      system: SYSTEM_PROMPT,
+      messages: [
+        {
+          role: "user",
+          content: `Area: ${input.area}\nGoal: ${goal}`,
+        },
+      ],
+    });
+
+    if (response.stop_reason === "refusal") {
+      throw new Error("Couldn't draft a plan for that — try rephrasing your goal.");
+    }
+    if (!response.parsed_output) {
+      throw new Error("The draft didn't come back in the expected shape — try again.");
+    }
+
+    // Enforce the nutrition no-numbers rule structurally, not just via prompt.
+    if (input.area === "nutrition") {
+      const draft = response.parsed_output as NutritionPlanDraft;
+      draft.habits = draft.habits.filter((h) => !/\d/.test(h));
+      if (draft.habits.length === 0) {
+        throw new Error("Couldn't draft numeric-free habits for that goal — try rephrasing.");
+      }
+    }
+
+    return ok(response.parsed_output);
+  } catch (e) {
+    return fail(e);
+  }
+}

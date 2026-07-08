@@ -245,3 +245,87 @@ Spec §7.5/§11/§13, checked against the actual migration:
 *Next, on your go-ahead — phase 1 (spec §12): Next.js scaffold, Supabase
 wiring, auth, tab shell. Then phase 2: the Today dashboard on mock data to
 lock design direction before any CRUD.*
+
+---
+
+## Amendment: numeric tracking + insights (v1.1)
+
+**Status: approved and implemented.** Logged after phases 1–5 shipped.
+
+### Why
+
+Once the app was actually usable, the feedback was direct: it read as a
+self-service planner — you set your own items, you check them off, nothing
+looks back at what you logged. The ask was for the app to *do* something with
+its own data: notice patterns, and turn a stated goal into a starting
+structure instead of a blank form.
+
+That collided with two hard rules from the original spec: §7.5's "structurally
+impossible to log calories, weight, BMI... by deliberate product decision,"
+and §7.4's "this is a log, not a coaching engine." Both were reversed here,
+deliberately and explicitly, by this app's only user — not inferred, not
+defaulted. The scope of the reversal was confirmed field-by-field before any
+schema change: calories/macros, body weight, BMI/measurements, and
+fitness performance numbers (reps/weight) — all four, everywhere.
+
+One rule from the original spec was **not** reversed and still governs
+everything built here: §11's no-dark-patterns rule. It's why every new number
+is presented as a neutral trend line or a plain-language label, never a
+color-coded score, a red/green health judgment, or copy that implies you did
+something wrong.
+
+### What changed
+
+**Schema** (`supabase/migrations/20260707090000_init.sql`, edited directly —
+no live data existed yet, so this is one migration, not an additive one):
+
+| New table/column | Holds | Design note |
+|---|---|---|
+| `nutrition_logs` | Daily calories/protein/carbs/fat, one row/day | Coexists with `nutrition_habits` — the checkbox layer wasn't replaced, numeric logging sits alongside it as a second, independent way to track nutrition |
+| `body_metrics` | Daily weight, waist/chest/hip | One row/day, same upsert pattern as everything else in this schema |
+| `user_settings.height_cm` | Height, once | A real column, not settings-jsonb — other data (BMI) derives from it, so it deserves a typed, validated field |
+| `fitness_sets` | Per-exercise reps/weight, ordered within a session | Denormalizes `user_id` from the parent session so RLS stays a plain owner-only check, matching every other table |
+
+BMI is deliberately **not stored** anywhere — it's `weight_kg / height_m²`,
+computed in `lib/health.ts` from `body_metrics` + `user_settings.height_cm` at
+render time, so it can never go stale relative to either input.
+
+**Insights** (`lib/insights.ts` + `modules/insights/`): pure functions over
+data the user already logs — completion rate by weekday per module, a single
+neutral flag when one weekday is a real, well-sampled outlier (14-day minimum
+sample, must be a genuine dip not noise — see `weekestDayFlag`), and trend
+lines for weight/calories/macros/lift-performance. No new tracking burden:
+insights are entirely a read over existing tables. Charts follow the dataviz
+skill's method (form → validated color → marks → interaction → accessibility
+pass) — see `components/charts/`. One correction the validated palette caught
+in review: a line chart's y-axis must NOT be zero-based like a bar's, or a
+narrow-range trend (body weight ±1–2kg) visually flatlines near one edge —
+`components/charts/LineChart.tsx` scopes the domain to the data with headroom
+instead.
+
+**AI-generated plans** (`modules/plan/`): the user describes a goal in free
+text, picks an area (fitness skill / skin routine / nutrition habits), and
+`claude-opus-4-8` (Anthropic API, `output_config.format` structured output
+via a Zod schema) drafts a starting structure in the *same shapes* the app
+already had — ordered skill stages, ordered routine steps, habit names. It
+never touches the numeric layer: no prescribed calorie targets, no "ideal
+weight," nothing that infers a number *for* the user — that would cross from
+drafting structure into coaching, which stays out of scope. The nutrition
+schema also can't physically accept a numeric habit even if the model
+proposed one: `generatePlanDraft` filters any habit string containing a digit
+before it ever reaches the client. Nothing is saved until the user reviews
+the draft (reusing `EditableList` with local, not server, state) and confirms
+— same "propose, then go-ahead" pattern this whole build has followed.
+
+### Guardrail-compliance restatement (v1.1)
+
+- Numeric fields exist, deliberately, per the table above — this is the
+  intentional reversal, not a lapse.
+- Every new table: user-scoped, RLS owner-only policy, in the same migration
+  as everything else — the security model in §5/§9 of this document was never
+  part of what got reversed.
+- No color-coded health judgment anywhere — `bmiCategory()` returns "Typical
+  range" / "Above typical range," never "healthy" / "overweight." Chart
+  trends are shown as lines and numbers, not red/green.
+- AI-generated content is always a draft the user edits and explicitly saves
+  — never auto-applied to the live routine/goals/habits.

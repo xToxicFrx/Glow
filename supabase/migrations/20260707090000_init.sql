@@ -1,13 +1,15 @@
 -- ============================================================================
 -- Glow v1 — initial schema
 -- ============================================================================
--- PRODUCT GUARDRAIL (spec §7.5, §11, §13):
---   This schema contains NO calorie, weight, BMI, or numeric body/food-metric
---   columns — anywhere, including "optional" or "hidden" ones. That absence
---   is a deliberate, non-negotiable v1 product decision. Do not add such
---   columns in later migrations without an explicit decision to revisit §11.
---   (The only numeric module field is fitness_sessions.duration_minutes,
---   which §7.4 explicitly includes: session length, not a body metric.)
+-- DATA MODEL NOTE (v1.1 pivot, see docs/PROPOSAL.md "Amendment: numeric
+-- tracking + insights"): the original v1 spec structurally forbade calorie,
+-- weight, BMI, and numeric food/body-metric columns. That guardrail was a
+-- deliberate, explicit product decision by the app's single user, and was
+-- just as deliberately reversed to enable pattern-based insights and
+-- AI-generated plans (nutrition_logs, body_metrics, fitness_sets below).
+-- The still-standing rule from §11 that DOES carry over: no dark patterns —
+-- these numbers are surfaced as neutral trends, never color-coded judgment
+-- or punitive copy.
 --
 -- SECURITY MODEL (spec §9, §11):
 --   Every table: user_id → auth.users ON DELETE CASCADE, RLS enabled, and a
@@ -43,10 +45,14 @@ $$;
 -- settings jsonb examples: {"style_fit_daily": true}
 -- Keeps tiny prefs out of dedicated columns; onboarded_at doubles as the
 -- "has completed first-launch onboarding" flag (spec §7.1).
+-- height_cm is a real column (not tucked into settings jsonb): it's a stable
+-- profile attribute other tables' derived values (BMI) depend on, so it
+-- deserves a typed, validated column rather than a loose preference blob.
 
 create table public.user_settings (
   user_id     uuid primary key references auth.users (id) on delete cascade,
   settings    jsonb not null default '{}'::jsonb,
+  height_cm   numeric(5,1) check (height_cm is null or height_cm between 50 and 260),
   onboarded_at timestamptz,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
@@ -214,7 +220,32 @@ create index fitness_goals_user_idx
 
 
 -- ----------------------------------------------------------------------------
--- nutrition_habits — checkbox definitions ONLY (spec §7.5 hard constraint)
+-- fitness_sets — per-exercise reps/weight within a session (v1.1 pivot)
+-- ----------------------------------------------------------------------------
+-- user_id is denormalized from the parent session (not just derivable via
+-- join) so RLS stays a plain owner-only check, consistent with every other
+-- table — no join-based policy needed.
+
+create table public.fitness_sets (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null references auth.users (id) on delete cascade,
+  session_id    uuid not null references public.fitness_sessions (id) on delete cascade,
+  exercise_name text not null,
+  set_order     int not null default 0,
+  reps          int check (reps is null or reps between 0 and 1000),
+  weight_kg     numeric(6,2) check (weight_kg is null or weight_kg between 0 and 1000),
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+
+create index fitness_sets_session_idx
+  on public.fitness_sets (session_id, set_order);
+create index fitness_sets_user_exercise_idx
+  on public.fitness_sets (user_id, exercise_name, created_at desc);
+
+
+-- ----------------------------------------------------------------------------
+-- nutrition_habits — checkbox definitions (habits) — see also nutrition_logs
 -- ----------------------------------------------------------------------------
 
 create table public.nutrition_habits (
@@ -228,10 +259,60 @@ create table public.nutrition_habits (
 );
 
 comment on table public.nutrition_habits is
-  'Boolean habit checkboxes ONLY (spec §7.5/§11). It is structurally impossible to log calories, weight, BMI, portions, macros, or any numeric food/body measurement here — by deliberate product decision. Do NOT add such columns.';
+  'Boolean habit checkboxes — the original v1 checklist layer. Coexists with nutrition_logs (numeric calorie/macro entries) added in the v1.1 pivot; habits are still useful as daily yes/no behaviors independent of the numbers.';
 
 create index nutrition_habits_user_idx
   on public.nutrition_habits (user_id, active, sort_order);
+
+
+-- ----------------------------------------------------------------------------
+-- nutrition_logs — daily calorie/macro entry (v1.1 pivot)
+-- ----------------------------------------------------------------------------
+-- One row per user × day, daily totals (not per-meal — the simplest useful
+-- shape; per-meal breakdown can be layered on later without a migration
+-- since this is additive). All fields optional: log whatever you tracked.
+
+create table public.nutrition_logs (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  log_date   date not null,
+  calories   int check (calories is null or calories between 0 and 20000),
+  protein_g  int check (protein_g is null or protein_g between 0 and 2000),
+  carbs_g    int check (carbs_g is null or carbs_g between 0 and 3000),
+  fat_g      int check (fat_g is null or fat_g between 0 and 2000),
+  notes      text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint nutrition_logs_one_per_day unique (user_id, log_date)
+);
+
+create index nutrition_logs_user_date_idx
+  on public.nutrition_logs (user_id, log_date desc);
+
+
+-- ----------------------------------------------------------------------------
+-- body_metrics — weight + measurements over time (v1.1 pivot)
+-- ----------------------------------------------------------------------------
+-- BMI is deliberately NOT stored here: it's fully derived from weight_kg and
+-- user_settings.height_cm, and storing it risks going stale if either input
+-- is edited independently. Compute it in application code (lib/health.ts).
+
+create table public.body_metrics (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  log_date   date not null,
+  weight_kg  numeric(5,2) check (weight_kg is null or weight_kg between 20 and 400),
+  waist_cm   numeric(5,1) check (waist_cm is null or waist_cm between 30 and 300),
+  chest_cm   numeric(5,1) check (chest_cm is null or chest_cm between 30 and 300),
+  hip_cm     numeric(5,1) check (hip_cm is null or hip_cm between 30 and 300),
+  notes      text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint body_metrics_one_per_day unique (user_id, log_date)
+);
+
+create index body_metrics_user_date_idx
+  on public.body_metrics (user_id, log_date desc);
 
 
 -- ----------------------------------------------------------------------------
@@ -274,7 +355,13 @@ create trigger set_updated_at before update on public.fitness_sessions
   for each row execute function public.set_updated_at();
 create trigger set_updated_at before update on public.fitness_goals
   for each row execute function public.set_updated_at();
+create trigger set_updated_at before update on public.fitness_sets
+  for each row execute function public.set_updated_at();
 create trigger set_updated_at before update on public.nutrition_habits
+  for each row execute function public.set_updated_at();
+create trigger set_updated_at before update on public.nutrition_logs
+  for each row execute function public.set_updated_at();
+create trigger set_updated_at before update on public.body_metrics
   for each row execute function public.set_updated_at();
 create trigger set_updated_at before update on public.streaks
   for each row execute function public.set_updated_at();
@@ -293,7 +380,10 @@ alter table public.skin_routine_steps enable row level security;
 alter table public.skin_products      enable row level security;
 alter table public.fitness_sessions   enable row level security;
 alter table public.fitness_goals      enable row level security;
+alter table public.fitness_sets       enable row level security;
 alter table public.nutrition_habits   enable row level security;
+alter table public.nutrition_logs     enable row level security;
+alter table public.body_metrics       enable row level security;
 alter table public.streaks            enable row level security;
 
 create policy user_settings_owner on public.user_settings
@@ -331,7 +421,22 @@ create policy fitness_goals_owner on public.fitness_goals
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
 
+create policy fitness_sets_owner on public.fitness_sets
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
 create policy nutrition_habits_owner on public.nutrition_habits
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+create policy nutrition_logs_owner on public.nutrition_logs
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+create policy body_metrics_owner on public.body_metrics
   for all to authenticated
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));

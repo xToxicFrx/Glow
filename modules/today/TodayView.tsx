@@ -12,8 +12,10 @@ import {
   ChevronRightIcon,
   GearIcon,
   PlusIcon,
+  SparkleIcon,
 } from "@/components/icons";
 import { GlowHero } from "@/modules/today/GlowHero";
+import { PlanGenerator } from "@/modules/plan/PlanGenerator";
 import {
   toggleHabit,
   toggleSessionMobility,
@@ -212,6 +214,28 @@ export function TodayView({ data }: { data: TodayData }) {
       <div className="mt-4">
         <WeekStrip days={days} todayIso={data.date} />
       </div>
+
+      <Link
+        href="/insights"
+        className="mt-4 flex items-center gap-3 rounded-2xl bg-surface px-4 py-3.5"
+      >
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2">
+          <SparkleIcon size={17} className="text-glow" />
+        </span>
+        <span className="flex-1">
+          <span className="block text-body">Insights</span>
+          <span className="block text-caption text-label-2">
+            Patterns and trends from your own data
+          </span>
+        </span>
+        <ChevronRightIcon size={17} className="text-label-3" />
+      </Link>
+
+      {data.live ? (
+        <div className="mt-3">
+          <PlanGenerator />
+        </div>
+      ) : null}
 
       <div className="mt-9 flex items-baseline justify-between px-1">
         <h2 className="font-display text-title3 font-semibold">Today’s list</h2>

@@ -177,6 +177,70 @@ export async function updateGoalStageMeta(input: {
   }
 }
 
+function cleanSetNumber(value: number | null, min: number, max: number): number | null {
+  if (value === null) return null;
+  if (!Number.isFinite(value) || value < min || value > max) {
+    throw new Error("Value out of range");
+  }
+  return Math.round(value * 100) / 100;
+}
+
+/** Appends a set (reps/weight) for an exercise to an existing session. */
+export async function addSet(input: {
+  sessionId: string;
+  exerciseName: string;
+  reps: number | null;
+  weightKg: number | null;
+}): Promise<ActionResult> {
+  try {
+    const { supabase, user } = await requireUser();
+    const exerciseName = cleanName(input.exerciseName, 60);
+
+    const { data: existing, error: existingError } = await supabase
+      .from("fitness_sets")
+      .select("set_order")
+      .eq("session_id", input.sessionId)
+      .eq("user_id", user.id)
+      .eq("exercise_name", exerciseName)
+      .order("set_order", { ascending: false })
+      .limit(1);
+    if (existingError) throw existingError;
+
+    const nextOrder = (existing?.[0]?.set_order ?? -1) + 1;
+    const { error } = await supabase.from("fitness_sets").insert({
+      user_id: user.id,
+      session_id: input.sessionId,
+      exercise_name: exerciseName,
+      set_order: nextOrder,
+      reps: cleanSetNumber(input.reps, 0, 1000),
+      weight_kg: cleanSetNumber(input.weightKg, 0, 1000),
+    });
+    if (error) throw error;
+    revalidatePath("/fitness");
+    revalidatePath("/insights");
+    return ok(null);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function deleteSet(input: { id: string }): Promise<ActionResult> {
+  try {
+    const { supabase, user } = await requireUser();
+    const { error } = await supabase
+      .from("fitness_sets")
+      .delete()
+      .eq("id", input.id)
+      .eq("user_id", user.id);
+    if (error) throw error;
+    revalidatePath("/fitness");
+    revalidatePath("/insights");
+    return ok(null);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 export async function deleteGoal(input: { id: string }): Promise<ActionResult> {
   try {
     const { supabase, user } = await requireUser();

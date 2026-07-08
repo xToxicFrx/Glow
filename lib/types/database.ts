@@ -22,15 +22,18 @@ export type Database = {
         Row: {
           user_id: string;
           settings: Json;
+          height_cm: number | null;
           onboarded_at: string | null;
         } & Timestamps;
         Insert: {
           user_id: string;
           settings?: Json;
+          height_cm?: number | null;
           onboarded_at?: string | null;
         };
         Update: {
           settings?: Json;
+          height_cm?: number | null;
           onboarded_at?: string | null;
         };
         Relationships: [];
@@ -191,6 +194,33 @@ export type Database = {
         };
         Relationships: [];
       };
+      fitness_sets: {
+        Row: {
+          id: string;
+          user_id: string;
+          session_id: string;
+          exercise_name: string;
+          set_order: number;
+          reps: number | null;
+          weight_kg: number | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          user_id: string;
+          session_id: string;
+          exercise_name: string;
+          set_order?: number;
+          reps?: number | null;
+          weight_kg?: number | null;
+        };
+        Update: {
+          exercise_name?: string;
+          set_order?: number;
+          reps?: number | null;
+          weight_kg?: number | null;
+        };
+        Relationships: [];
+      };
       nutrition_habits: {
         Row: {
           id: string;
@@ -210,6 +240,66 @@ export type Database = {
           habit_name?: string;
           sort_order?: number;
           active?: boolean;
+        };
+        Relationships: [];
+      };
+      nutrition_logs: {
+        Row: {
+          id: string;
+          user_id: string;
+          log_date: string;
+          calories: number | null;
+          protein_g: number | null;
+          carbs_g: number | null;
+          fat_g: number | null;
+          notes: string | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          user_id: string;
+          log_date: string;
+          calories?: number | null;
+          protein_g?: number | null;
+          carbs_g?: number | null;
+          fat_g?: number | null;
+          notes?: string | null;
+        };
+        Update: {
+          calories?: number | null;
+          protein_g?: number | null;
+          carbs_g?: number | null;
+          fat_g?: number | null;
+          notes?: string | null;
+        };
+        Relationships: [];
+      };
+      body_metrics: {
+        Row: {
+          id: string;
+          user_id: string;
+          log_date: string;
+          weight_kg: number | null;
+          waist_cm: number | null;
+          chest_cm: number | null;
+          hip_cm: number | null;
+          notes: string | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          user_id: string;
+          log_date: string;
+          weight_kg?: number | null;
+          waist_cm?: number | null;
+          chest_cm?: number | null;
+          hip_cm?: number | null;
+          notes?: string | null;
+        };
+        Update: {
+          weight_kg?: number | null;
+          waist_cm?: number | null;
+          chest_cm?: number | null;
+          hip_cm?: number | null;
+          notes?: string | null;
         };
         Relationships: [];
       };

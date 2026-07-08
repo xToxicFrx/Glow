@@ -82,6 +82,33 @@ export async function addSkinStep(input: {
   }
 }
 
+/** Appends several steps at once — used by the AI plan generator to save a whole draft in one write. */
+export async function addSkinSteps(input: {
+  date: string;
+  timeOfDay: "AM" | "PM";
+  names: string[];
+}): Promise<ActionResult> {
+  try {
+    const { supabase, user } = await requireUser();
+    const names = input.names.map((n) => cleanName(n)).slice(0, 20);
+    if (names.length === 0) throw new Error("Nothing to add");
+    const ids = await activeSteps(supabase, user.id, input.timeOfDay);
+    const { error } = await supabase.from("skin_routine_steps").insert(
+      names.map((step_name, i) => ({
+        user_id: user.id,
+        time_of_day: input.timeOfDay,
+        step_name,
+        step_order: ids.length + i,
+      })),
+    );
+    if (error) throw error;
+    await afterTemplateChange(supabase, user.id, input.date);
+    return ok(null);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 export async function renameSkinStep(input: {
   date: string;
   id: string;

@@ -28,10 +28,14 @@ export function lastSevenDays(today = todayISO()): string[] {
 
 const WEEKDAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"] as const;
 
-export function weekdayLetter(iso: string): string {
+/** 0 = Sunday .. 6 = Saturday, from a local-ISO date. */
+export function localWeekday(iso: string): number {
   const [y, m, d] = iso.split("-").map(Number);
-  const day = new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1).getDay();
-  return WEEKDAY_LETTERS[day] ?? "";
+  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1).getDay();
+}
+
+export function weekdayLetter(iso: string): string {
+  return WEEKDAY_LETTERS[localWeekday(iso)] ?? "";
 }
 
 /** "Monday, July 7" style header date. */

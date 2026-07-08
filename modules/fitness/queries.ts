@@ -3,6 +3,14 @@ import { addDays } from "@/lib/dates";
 
 type Supabase = ReturnType<typeof createServerSupabase>;
 
+export type FitnessSet = {
+  id: string;
+  exerciseName: string;
+  setOrder: number;
+  reps: number | null;
+  weightKg: number | null;
+};
+
 export type FitnessSession = {
   id: string;
   date: string;
@@ -10,6 +18,7 @@ export type FitnessSession = {
   durationMinutes: number | null;
   mobilityDone: boolean;
   notes: string | null;
+  sets: FitnessSet[];
 };
 
 export type FitnessGoal = {
@@ -41,6 +50,29 @@ export async function loadFitnessData(
       .order("created_at"),
   ]);
 
+  const sessionIds = (sessionsRes.data ?? []).map((s) => s.id);
+  const setsRes =
+    sessionIds.length > 0
+      ? await supabase
+          .from("fitness_sets")
+          .select("id, session_id, exercise_name, set_order, reps, weight_kg")
+          .in("session_id", sessionIds)
+          .order("set_order")
+      : { data: [] as { id: string; session_id: string; exercise_name: string; set_order: number; reps: number | null; weight_kg: number | null }[] };
+
+  const setsBySession = new Map<string, FitnessSet[]>();
+  for (const row of setsRes.data ?? []) {
+    const list = setsBySession.get(row.session_id) ?? [];
+    list.push({
+      id: row.id,
+      exerciseName: row.exercise_name,
+      setOrder: row.set_order,
+      reps: row.reps,
+      weightKg: row.weight_kg,
+    });
+    setsBySession.set(row.session_id, list);
+  }
+
   const sessions: FitnessSession[] = (sessionsRes.data ?? []).map((s) => ({
     id: s.id,
     date: s.session_date,
@@ -48,6 +80,7 @@ export async function loadFitnessData(
     durationMinutes: s.duration_minutes,
     mobilityDone: s.mobility_done,
     notes: s.notes,
+    sets: setsBySession.get(s.id) ?? [],
   }));
 
   const goals: FitnessGoal[] = (goalsRes.data ?? []).map((g) => {

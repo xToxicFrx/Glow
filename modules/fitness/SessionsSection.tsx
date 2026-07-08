@@ -6,6 +6,7 @@ import { CheckItem } from "@/components/CheckItem";
 import { DeleteButton } from "@/components/ui/DeleteButton";
 import { PlusIcon } from "@/components/icons";
 import { addSession, deleteSession } from "@/modules/fitness/actions";
+import { SessionSets } from "@/modules/fitness/SessionSets";
 import { toggleSessionMobility } from "@/modules/today/actions";
 import { relativeDayLabel, todayISO } from "@/lib/dates";
 import { MODULE_COLOR } from "@/lib/theme";
@@ -188,6 +189,7 @@ export function SessionsSection({ sessions }: { sessions: FitnessSession[] }) {
                     }
                   />
                 </div>
+                <SessionSets sessionId={s.id} sets={s.sets} />
               </div>
             ))}
           </Card>
