@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { NativeBridge } from "@/components/NativeBridge";
 
 const display = localFont({
   src: "./fonts/BricolageGrotesque-latin.woff2",
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={display.variable}>
       <body className="bg-bg font-sans text-body text-label antialiased">
+        <NativeBridge />
         {children}
       </body>
     </html>

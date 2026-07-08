@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover"
+    />
+    <title>Glow</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        margin: 0;
+        box-sizing: border-box;
+      }
+      body {
+        background: #000;
+        color: #fff;
+        font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
+        text-align: center;
+      }
+      .glow {
+        width: 84px;
+        height: 84px;
+        margin: 0 auto 28px;
+        border-radius: 26px;
+        background: radial-gradient(circle at 50% 42%, #fff3b0, #ffd60a 55%, #ff9f0a);
+        box-shadow: 0 0 60px rgba(255, 214, 10, 0.35);
+      }
+      h1 {
+        font-size: 34px;
+        letter-spacing: -0.02em;
+        margin-bottom: 12px;
+      }
+      p {
+        color: rgba(235, 235, 245, 0.6);
+        font-size: 15px;
+        line-height: 1.5;
+        max-width: 300px;
+      }
+      code {
+        color: #ffd60a;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Shown only when the native shell is built without a server URL.
+         With GLOW_APP_URL set, Capacitor loads the deployed app instead. -->
+    <main>
+      <div class="glow"></div>
+      <h1>Glow</h1>
+      <p>
+        Set <code>GLOW_APP_URL</code> to your deployed web app, then run
+        <code>npx cap sync</code> to point this build at it.
+      </p>
+    </main>
+  </body>
+</html>

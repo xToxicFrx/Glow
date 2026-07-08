@@ -14,19 +14,22 @@ private Storage) · Tailwind CSS · Zustand · Capacitor (iOS/Android) · Vercel
 
 ## Status
 
-**Phases 1–4 built** (of the [spec §12](docs/SPEC.md) plan): scaffold, auth,
-tab shell, the Today dashboard, full CRUD for all four modules wired to
+**All five build phases complete** (per [spec §12](docs/SPEC.md)): scaffold,
+auth, tab shell, the Today dashboard, full CRUD for all four modules wired to
 Supabase (fit photos in private storage, routine/habit editors, session log,
 skill goals), first-launch onboarding, streak recompute from history, JSON
-export and account deletion. Phase 5 (Capacitor wrap + native polish) is next.
+export, account deletion, and the Capacitor native shell (haptics, status
+bar, splash, hardware back, safe areas) — see [docs/CAPACITOR.md](docs/CAPACITOR.md).
 
 Without Supabase env vars everything runs in **preview mode** on mock data;
-with a project connected, the same screens run live.
+with a project connected, the same screens run live. What's left is
+deployment (your Vercel + Supabase accounts), not code.
 
 | Artifact | |
 |---|---|
 | [`docs/SPEC.md`](docs/SPEC.md) | The v1 product & engineering spec (source of truth) |
 | [`docs/PROPOSAL.md`](docs/PROPOSAL.md) | Folder structure, schema decisions, streak semantics, flagged ambiguities |
+| [`docs/CAPACITOR.md`](docs/CAPACITOR.md) | iOS/Android build & sync guide |
 | [`supabase/migrations/`](supabase/migrations/) | Full initial schema — validated on Postgres 16 (RLS isolation, constraints, cascade) |
 
 ## Run it
