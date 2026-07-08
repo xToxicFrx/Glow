@@ -15,8 +15,13 @@ import {
 import {
   signatureOf,
   isNutritionPrescription,
+  normalizeApply,
   type DailyReadContent,
+  type DailyReadSuggestion,
+  type DailyReadApply,
 } from "@/lib/dailyRead";
+import { addHabits } from "@/modules/nutrition/actions";
+import { addSkinSteps } from "@/modules/skin/actions";
 
 export type DailyReadResult =
   | { status: "ready"; content: DailyReadContent }
@@ -27,12 +32,20 @@ const MODEL = "gpt-4o";
 const MAX_OBSERVATIONS = 3;
 
 const ModuleEnum = z.enum(["style", "skin", "fitness", "nutrition", "overall"]);
+// Flat apply shape (enum discriminator + label): OpenAI strict mode handles an
+// enum + string cleanly, and normalizeApply turns it into a typed action.
+const ApplySchema = z.object({
+  kind: z.enum(["none", "nutrition_habit", "skin_step_am", "skin_step_pm"]),
+  label: z.string(),
+});
 // No array min/max here: OpenAI strict structured outputs reject
 // minItems/maxItems, so the 1–3 bound is enforced in code after parsing.
 const DailyReadSchema = z.object({
   headline: z.string(),
   observations: z.array(z.object({ module: ModuleEnum, text: z.string() })),
-  suggestion: z.object({ module: ModuleEnum, text: z.string() }).nullable(),
+  suggestion: z
+    .object({ module: ModuleEnum, text: z.string(), apply: ApplySchema })
+    .nullable(),
 });
 
 const SYSTEM_PROMPT = `You write a short, calm "daily read" for one person using Glow, a personal
@@ -64,7 +77,17 @@ Hard rules — product guardrails, not style preferences:
   is neutral, never a failure.
 - If the data is thin, say so lightly with one honest observation rather than
   manufacturing a pattern. Set suggestion to null whenever nothing genuinely
-  useful and non-numeric fits.`;
+  useful and non-numeric fits.
+
+The suggestion carries an "apply" object so the user can act in one tap. Set it
+ONLY when the suggestion maps cleanly to exactly one of these, matching the
+suggestion text:
+- add a boolean nutrition habit → kind "nutrition_habit", label = the habit
+  (NO numbers), e.g. "Ate protein at breakfast".
+- add a morning skincare step → kind "skin_step_am", label = the step, e.g. "SPF".
+- add an evening skincare step → kind "skin_step_pm", label = the step.
+Otherwise set kind "none" and label "". Never invent an apply that the
+suggestion text doesn't literally describe.`;
 
 /** Call the model, validate, and apply the nutrition no-numbers backstop. */
 async function generate(snapshot: DailySnapshot): Promise<DailyReadContent> {
@@ -98,28 +121,29 @@ async function generate(snapshot: DailySnapshot): Promise<DailyReadContent> {
     throw new Error("The read didn't come back in the expected shape — try again.");
   }
 
-  const content: DailyReadContent = {
-    headline: parsed.headline,
-    observations: parsed.observations.slice(0, MAX_OBSERVATIONS),
-    suggestion: parsed.suggestion,
-  };
-  if (content.observations.length === 0) {
+  if (parsed.observations.length === 0) {
     throw new Error("The read came back empty — try again.");
   }
 
   // Structural backstop for the nutrition no-numbers rule: drop a suggestion
   // that slipped a calorie/macro/weight target past the prompt. Observations
   // may cite the user's own logged counts, so only suggestions are screened.
-  if (
-    content.suggestion &&
-    (content.suggestion.module === "nutrition" ||
-      content.suggestion.module === "overall") &&
-    isNutritionPrescription(content.suggestion.text)
-  ) {
-    content.suggestion = null;
+  let suggestion: DailyReadSuggestion | null = null;
+  if (parsed.suggestion) {
+    const s = parsed.suggestion;
+    const numericProse =
+      (s.module === "nutrition" || s.module === "overall") &&
+      isNutritionPrescription(s.text);
+    if (!numericProse) {
+      suggestion = { module: s.module, text: s.text, apply: normalizeApply(s.apply) };
+    }
   }
 
-  return content;
+  return {
+    headline: parsed.headline,
+    observations: parsed.observations.slice(0, MAX_OBSERVATIONS),
+    suggestion,
+  };
 }
 
 async function persist(
@@ -197,6 +221,58 @@ export async function refreshDailyRead(): Promise<ActionResult<DailyReadResult>>
     const content = await generate(snapshot);
     await persist(supabase, user.id, todayIso, content, signature);
     return ok({ status: "ready", content });
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/**
+ * Apply a daily-read suggestion in one tap — add the boolean nutrition habit or
+ * skincare step it proposes. Idempotent: a same-named active item is left as-is
+ * rather than duplicated, so tapping twice (or on another day) is safe.
+ */
+export async function applyDailyReadSuggestion(
+  apply: DailyReadApply,
+): Promise<ActionResult> {
+  try {
+    const { supabase, user } = await requireUser();
+    const todayIso = todayInTimeZone(cookies().get("glow-tz")?.value);
+
+    if (apply.kind === "nutrition_habit") {
+      const habit = apply.habit.trim();
+      // No-numbers rule holds for one-tap habits too.
+      if (!habit || /\d/.test(habit)) throw new Error("Not a valid habit to add");
+      const { data: existing } = await supabase
+        .from("nutrition_habits")
+        .select("id")
+        .eq("user_id", user.id)
+        .eq("active", true)
+        .eq("habit_name", habit)
+        .limit(1);
+      if (existing && existing.length > 0) return ok(null);
+      const res = await addHabits({ date: todayIso, names: [habit] });
+      if (!res.ok) throw new Error(res.error);
+    } else {
+      const step = apply.step.trim();
+      if (!step) throw new Error("Not a valid step to add");
+      const { data: existing } = await supabase
+        .from("skin_routine_steps")
+        .select("id")
+        .eq("user_id", user.id)
+        .eq("active", true)
+        .eq("time_of_day", apply.timeOfDay)
+        .eq("step_name", step)
+        .limit(1);
+      if (existing && existing.length > 0) return ok(null);
+      const res = await addSkinSteps({
+        date: todayIso,
+        timeOfDay: apply.timeOfDay,
+        names: [step],
+      });
+      if (!res.ok) throw new Error(res.error);
+    }
+
+    return ok(null);
   } catch (e) {
     return fail(e);
   }

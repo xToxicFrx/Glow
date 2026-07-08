@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Card } from "@/components/ui/Card";
-import { SparkleIcon, RefreshIcon } from "@/components/icons";
+import { SparkleIcon, RefreshIcon, PlusIcon } from "@/components/icons";
 import {
   getOrCreateDailyRead,
   refreshDailyRead,
+  applyDailyReadSuggestion,
   type DailyReadResult,
 } from "@/modules/insights/dailyRead.actions";
 import type { DailyReadContent, DailyReadModule } from "@/lib/dailyRead";
@@ -28,6 +30,8 @@ function Dot({ module }: { module: DailyReadModule }) {
   );
 }
 
+type ApplyState = "idle" | "applying" | "applied";
+
 /** Presentational — no data fetching, so every state is easy to preview/test. */
 export function DailyReadView({
   phase,
@@ -35,13 +39,21 @@ export function DailyReadView({
   error,
   refreshing,
   onRefresh,
+  applyState = "idle",
+  applyError = null,
+  onApply,
 }: {
   phase: DailyReadPhase;
   content: DailyReadContent | null;
   error: string | null;
   refreshing: boolean;
   onRefresh: () => void;
+  applyState?: ApplyState;
+  applyError?: string | null;
+  onApply?: () => void;
 }) {
+  const apply = content?.suggestion?.apply ?? null;
+
   return (
     <Card className="p-4">
       <div className="flex items-center justify-between">
@@ -116,6 +128,36 @@ export function DailyReadView({
                     {content.suggestion.text}
                   </span>
                 </div>
+
+                {apply ? (
+                  <button
+                    type="button"
+                    onClick={onApply}
+                    disabled={applyState !== "idle"}
+                    className={cn(
+                      "mt-2.5 flex items-center gap-1.5 rounded-full py-1.5 pl-2.5 pr-3 text-caption font-medium transition-colors",
+                      applyState === "applied"
+                        ? "bg-surface-2 text-label-2"
+                        : "bg-surface-2 text-label active:bg-surface-3",
+                    )}
+                  >
+                    {applyState === "applied" ? (
+                      <>
+                        <CheckMark />
+                        Added
+                      </>
+                    ) : (
+                      <>
+                        <PlusIcon size={13} className="text-label-2" />
+                        {applyState === "applying" ? "Adding…" : applyLabel(apply.kind)}
+                      </>
+                    )}
+                  </button>
+                ) : null}
+
+                {applyError ? (
+                  <p className="mt-1.5 text-caption2 text-red">{applyError}</p>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -125,11 +167,32 @@ export function DailyReadView({
   );
 }
 
+function applyLabel(kind: "nutrition_habit" | "skin_step"): string {
+  return kind === "nutrition_habit" ? "Add habit" : "Add to routine";
+}
+
+function CheckMark() {
+  return (
+    <svg viewBox="0 0 24 24" width={13} height={13} fill="none" aria-hidden>
+      <path
+        d="M4.5 12.8l4.7 4.7L19.5 6.8"
+        stroke="currentColor"
+        strokeWidth={2.6}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function DailyReadCard() {
+  const router = useRouter();
   const [phase, setPhase] = useState<DailyReadPhase>("loading");
   const [content, setContent] = useState<DailyReadContent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, startRefresh] = useTransition();
+  const [applyState, setApplyState] = useState<ApplyState>("idle");
+  const [applyError, setApplyError] = useState<string | null>(null);
   const started = useRef(false);
 
   function apply(res: ActionResult<DailyReadResult>) {
@@ -144,6 +207,7 @@ export function DailyReadCard() {
     }
     setContent(res.data.content);
     setError(null);
+    setApplyState("idle");
     setPhase("ready");
   }
 
@@ -156,9 +220,28 @@ export function DailyReadCard() {
   }, []);
 
   function refresh() {
+    setApplyState("idle");
+    setApplyError(null);
     startRefresh(async () => {
       apply(await refreshDailyRead());
     });
+  }
+
+  function applySuggestion() {
+    const action = content?.suggestion?.apply;
+    if (!action || applyState !== "idle") return;
+    setApplyError(null);
+    setApplyState("applying");
+    void (async () => {
+      const res = await applyDailyReadSuggestion(action);
+      if (res.ok) {
+        setApplyState("applied");
+        router.refresh();
+      } else {
+        setApplyState("idle");
+        setApplyError(res.error);
+      }
+    })();
   }
 
   return (
@@ -168,6 +251,9 @@ export function DailyReadCard() {
       error={error}
       refreshing={refreshing}
       onRefresh={refresh}
+      applyState={applyState}
+      applyError={applyError}
+      onApply={applySuggestion}
     />
   );
 }
