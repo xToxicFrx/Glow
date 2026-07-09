@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { motion } from "framer-motion";
 import { Card } from "@/components/ui/Card";
 import { DeleteButton } from "@/components/ui/DeleteButton";
 import {
@@ -16,6 +17,8 @@ import {
   updateGoalStageMeta,
 } from "@/modules/fitness/actions";
 import { MODULE_COLOR } from "@/lib/theme";
+import { springSnappy } from "@/lib/motion";
+import { tapHaptic, successHaptic } from "@/lib/haptics";
 import type { FitnessGoal } from "@/modules/fitness/queries";
 import { cn } from "@/lib/cn";
 
@@ -38,8 +41,17 @@ function StageDots({ stage, total }: { stage: number; total: number }) {
 
 function GoalRow({ goal }: { goal: FitnessGoal }) {
   const [expanded, setExpanded] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const [busy, startTransition] = useTransition();
   const current = goal.stages[goal.currentStage - 1];
+
+  function advance() {
+    tapHaptic();
+    startTransition(async () => {
+      const res = await setGoalStage({ id: goal.id, stage: goal.currentStage + 1 });
+      if (res.ok) successHaptic();
+    });
+  }
 
   return (
     <div className={cn("px-4 py-3.5", busy && "opacity-60")}>
@@ -61,6 +73,38 @@ function GoalRow({ goal }: { goal: FitnessGoal }) {
         {current?.name ? ` — ${current.name}` : ""}
         {goal.achievedAt ? " · achieved" : ""}
       </p>
+
+      {goal.nudge.suggest && !dismissed ? (
+        <div className="mt-2.5 rounded-xl bg-surface-2 p-3">
+          <p className="text-caption leading-relaxed text-label-2">
+            You’ve been on this stage {goal.nudge.daysOnStage} days and training
+            regularly.
+            {goal.nudge.nextStageName
+              ? ` Ready to move to ${goal.nudge.nextStageName}?`
+              : " Ready for the next stage?"}
+          </p>
+          <div className="mt-2.5 flex gap-2">
+            <motion.button
+              type="button"
+              disabled={busy}
+              onClick={advance}
+              whileTap={{ scale: 0.96 }}
+              transition={springSnappy}
+              className="rounded-full px-3.5 py-1.5 text-caption font-semibold text-black disabled:opacity-40"
+              style={{ backgroundColor: MODULE_COLOR.fitness }}
+            >
+              Advance
+            </motion.button>
+            <button
+              type="button"
+              onClick={() => setDismissed(true)}
+              className="rounded-full bg-surface-3 px-3.5 py-1.5 text-caption text-label-2"
+            >
+              Not yet
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {expanded ? (
         <div className="mt-3 space-y-3">

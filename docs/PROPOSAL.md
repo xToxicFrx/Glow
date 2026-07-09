@@ -352,6 +352,17 @@ Past reads are kept as a scannable "Recent reads" log on Insights
 (`RecentReads.tsx`) — no new storage, just a read over the same `daily_reads`
 rows. Both AI features run on OpenAI via one `OPENAI_API_KEY`.
 
+**Adaptive plan** (`lib/adaptivePlan.ts`, `fitness_goals.stage_started_at`): the
+skill progression stops being a static list you hand-advance. When you've been
+on a stage a while (≥ 14 days from `stage_started_at`, stamped only when the
+stage actually moves) *and* trained consistently (≥ 6 sessions in the last 14
+days), the goal card surfaces one gentle, optional prompt — "you've been on this
+stage N days and training regularly, ready to move to <next>?" — with a one-tap
+Advance and an easy "Not yet". It's honest about what it knows (time on stage +
+consistency, not "mastery"), never auto-advances, and prescribes no number —
+consistent with §7.4's "a log, not a coach" line, which still sits under the
+goals list.
+
 ### Guardrail-compliance restatement (v1.1)
 
 - Numeric fields exist, deliberately, per the table above — this is the

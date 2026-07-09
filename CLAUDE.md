@@ -21,9 +21,10 @@ All-in-one habit and progress tracker for Style, Skincare, Fitness, and Nutritio
 - `/lib/supabase` — Supabase client setup (browser + server clients)
 - `/lib/insights.ts`, `/lib/health.ts` — pure computation for the Insights page (weekday patterns, trends, BMI)
 - `/lib/dailyRead.ts` — pure types + guardrail helpers for the AI daily read (snapshot signature hash, nutrition no-numbers backstop)
+- `/lib/adaptivePlan.ts` — pure signal for the "living" plan: when to *ask* if a fitness skill stage is ready to advance (days on stage + recent training consistency; never auto-advances)
 - `/modules/style` — fit-of-the-day, wishlist, sewing project tracker
 - `/modules/skin` — AM/PM routines + streaks
-- `/modules/fitness` — session log, calisthenics skill goals, per-exercise sets (reps/weight)
+- `/modules/fitness` — session log, calisthenics skill goals, per-exercise sets (reps/weight); skill goals carry an adaptive, optional "ready for the next stage?" nudge (`lib/adaptivePlan.ts`) with a one-tap Advance — user-confirmed, never automatic
 - `/modules/nutrition` — habit checkboxes + daily calorie/macro log (see Data rules below — the checkbox layer is not going away, numeric logging is additive)
 - `/modules/body` — weight + measurements log, height (for BMI)
 - `/modules/insights` — pattern/trend dashboard built only from data the user already logs; also the **daily read** (`dailySnapshot.ts` → `dailyRead.actions.ts` → `DailyReadCard.tsx`): a once-per-day, cached AI self-analysis of the user's own recent cross-module data, surfaced on Today as a neutral observation + at most one optional, non-numeric suggestion. The suggestion can carry a one-tap `apply` action (add a habit / skin step, idempotent); the card also shows live weight/calorie/lift sparklines (`dailyReadMetrics.ts`), and past reads are logged on Insights (`RecentReads.tsx`)

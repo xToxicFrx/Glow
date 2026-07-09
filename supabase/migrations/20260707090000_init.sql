@@ -199,15 +199,19 @@ create index fitness_sessions_user_date_idx
 -- ----------------------------------------------------------------------------
 
 create table public.fitness_goals (
-  id            uuid primary key default gen_random_uuid(),
-  user_id       uuid not null references auth.users (id) on delete cascade,
-  skill_name    text not null,
-  total_stages  int not null check (total_stages between 1 and 50),
-  current_stage int not null default 1,
-  stages        jsonb not null default '[]'::jsonb,
-  achieved_at   timestamptz,
-  created_at    timestamptz not null default now(),
-  updated_at    timestamptz not null default now(),
+  id               uuid primary key default gen_random_uuid(),
+  user_id          uuid not null references auth.users (id) on delete cascade,
+  skill_name       text not null,
+  total_stages     int not null check (total_stages between 1 and 50),
+  current_stage    int not null default 1,
+  stages           jsonb not null default '[]'::jsonb,
+  achieved_at      timestamptz,
+  -- When the current_stage last changed — powers the adaptive "ready for the
+  -- next stage?" nudge (lib/adaptivePlan.ts). Set by the app on every advance,
+  -- not a trigger, so it tracks stage changes specifically (not any row edit).
+  stage_started_at timestamptz not null default now(),
+  created_at       timestamptz not null default now(),
+  updated_at       timestamptz not null default now(),
   constraint fitness_goal_stage_in_range
     check (current_stage between 1 and total_stages)
 );

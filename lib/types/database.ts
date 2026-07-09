@@ -175,6 +175,7 @@ export type Database = {
           current_stage: number;
           stages: Json;
           achieved_at: string | null;
+          stage_started_at: string;
         } & Timestamps;
         Insert: {
           id?: string;
@@ -184,6 +185,7 @@ export type Database = {
           current_stage?: number;
           stages?: Json;
           achieved_at?: string | null;
+          stage_started_at?: string;
         };
         Update: {
           skill_name?: string;
@@ -191,6 +193,7 @@ export type Database = {
           current_stage?: number;
           stages?: Json;
           achieved_at?: string | null;
+          stage_started_at?: string;
         };
         Relationships: [];
       };

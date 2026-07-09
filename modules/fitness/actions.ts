@@ -112,7 +112,7 @@ export async function setGoalStage(input: {
     const { supabase, user } = await requireUser();
     const { data: goal, error: goalError } = await supabase
       .from("fitness_goals")
-      .select("total_stages")
+      .select("total_stages, current_stage")
       .eq("id", input.id)
       .eq("user_id", user.id)
       .single();
@@ -124,6 +124,11 @@ export async function setGoalStage(input: {
       .update({
         current_stage: stage,
         achieved_at: stage === goal.total_stages ? new Date().toISOString() : null,
+        // Reset the clock only when the stage actually moves — so the adaptive
+        // nudge measures time on the *current* stage, not any edit.
+        ...(stage !== goal.current_stage
+          ? { stage_started_at: new Date().toISOString() }
+          : {}),
       })
       .eq("id", input.id)
       .eq("user_id", user.id);

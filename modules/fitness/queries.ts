@@ -1,5 +1,6 @@
 import type { createServerSupabase } from "@/lib/supabase/server";
 import { addDays } from "@/lib/dates";
+import { stageAdvanceNudge, type StageNudge } from "@/lib/adaptivePlan";
 
 type Supabase = ReturnType<typeof createServerSupabase>;
 
@@ -28,6 +29,7 @@ export type FitnessGoal = {
   totalStages: number;
   stages: { name: string; notes: string }[];
   achievedAt: string | null;
+  nudge: StageNudge;
 };
 
 export async function loadFitnessData(
@@ -45,10 +47,17 @@ export async function loadFitnessData(
       .order("created_at", { ascending: false }),
     supabase
       .from("fitness_goals")
-      .select("id, skill_name, current_stage, total_stages, stages, achieved_at")
+      .select("id, skill_name, current_stage, total_stages, stages, achieved_at, stage_started_at")
       .eq("user_id", userId)
       .order("created_at"),
   ]);
+
+  // Overall training consistency drives the adaptive nudge (same for every
+  // goal): how many sessions in the last 14 days.
+  const since14 = addDays(todayIso, -13);
+  const sessionsLast14 = (sessionsRes.data ?? []).filter(
+    (s) => s.session_date >= since14,
+  ).length;
 
   const sessionIds = (sessionsRes.data ?? []).map((s) => s.id);
   const setsRes =
@@ -96,6 +105,7 @@ export async function loadFitnessData(
         notes: typeof record.notes === "string" ? record.notes : "",
       };
     });
+    const nextStageName = stages[g.current_stage]?.name ?? "";
     return {
       id: g.id,
       name: g.skill_name,
@@ -103,6 +113,14 @@ export async function loadFitnessData(
       totalStages: g.total_stages,
       stages,
       achievedAt: g.achieved_at,
+      nudge: stageAdvanceNudge({
+        currentStage: g.current_stage,
+        totalStages: g.total_stages,
+        stageStartedAtIso: g.stage_started_at,
+        nextStageName,
+        sessionsLast14,
+        todayIso,
+      }),
     };
   });
 
