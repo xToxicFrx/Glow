@@ -22,6 +22,7 @@ All-in-one habit and progress tracker for Style, Skincare, Fitness, and Nutritio
 - `/lib/insights.ts`, `/lib/health.ts` — pure computation for the Insights page (weekday patterns, trends, BMI)
 - `/lib/dailyRead.ts` — pure types + guardrail helpers for the AI daily read (snapshot signature hash, nutrition no-numbers backstop)
 - `/lib/adaptivePlan.ts` — pure signal for the "living" plan: when to *ask* if a fitness skill stage is ready to advance (days on stage + recent training consistency; never auto-advances)
+- `/lib/reminders.ts` — device-only (Capacitor) evening local notification; web no-op. Preference stored in `user_settings.settings.reminder_evening`, scheduled from `/settings/daily`
 - `/modules/style` — fit-of-the-day, wishlist, sewing project tracker
 - `/modules/skin` — AM/PM routines + streaks
 - `/modules/fitness` — session log, calisthenics skill goals, per-exercise sets (reps/weight); skill goals carry an adaptive, optional "ready for the next stage?" nudge (`lib/adaptivePlan.ts`) with a one-tap Advance — user-confirmed, never automatic

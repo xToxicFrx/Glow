@@ -1,21 +1,53 @@
 import { Card } from "@/components/ui/Card";
 import { LineChart, CHART_BLUE, CHART_ORANGE, CHART_YELLOW } from "@/components/charts/LineChart";
 import { WeekdayBars } from "@/components/charts/WeekdayBars";
+import { SparkleIcon } from "@/components/icons";
 import { MODULE_COLOR } from "@/lib/theme";
 import { MODULE_LABEL, MODULES } from "@/lib/types/domain";
 import type { loadInsightsData } from "@/modules/insights/queries";
 
 type InsightsData = Awaited<ReturnType<typeof loadInsightsData>>;
 
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="mb-2.5 mt-7 px-1 text-caption2 font-semibold uppercase tracking-[0.08em] text-label-2">
+      {children}
+    </h2>
+  );
+}
+
 export function InsightsView({ data }: { data: InsightsData }) {
+  const hasWeight = data.weight.some((v) => v !== null);
+  const hasCalories = data.calories.some((v) => v !== null);
   const hasMacros =
     data.macros.protein.some((v) => v !== null) ||
     data.macros.carbs.some((v) => v !== null) ||
     data.macros.fat.some((v) => v !== null);
+  const hasExercise = data.exerciseTrend !== null;
+  const hasPatterns = data.sampleSize >= 14;
+  const hasAnyNumeric = hasWeight || hasCalories || hasMacros || hasExercise;
+
+  // Brand-new user: nothing to chart yet. Show one warm, guiding state instead
+  // of a wall of empty axes.
+  if (!hasPatterns && !hasAnyNumeric && data.flags.length === 0) {
+    return (
+      <Card className="p-5 text-center">
+        <span className="mx-auto mb-3 flex size-11 items-center justify-center rounded-full bg-surface-2">
+          <SparkleIcon size={20} className="text-glow" />
+        </span>
+        <p className="text-body font-medium">Your insights grow here</p>
+        <p className="mx-auto mt-1.5 max-w-[34ch] text-caption leading-relaxed text-label-2">
+          Keep checking off your daily habits — and, if you like, log a few
+          numbers like weight, calories, or a lift. In about two weeks this page
+          fills with your own patterns and trends.
+        </p>
+      </Card>
+    );
+  }
 
   return (
     <>
-      {data.sampleSize < 14 ? (
+      {!hasPatterns ? (
         <Card className="p-4">
           <p className="text-body">Still gathering your patterns.</p>
           <p className="mt-1 text-caption text-label-2">
@@ -44,47 +76,51 @@ export function InsightsView({ data }: { data: InsightsData }) {
         </div>
       ) : null}
 
-      <h2 className="mb-2.5 mt-7 px-1 text-caption2 font-semibold uppercase tracking-[0.08em] text-label-2">
-        Weekly pattern
-      </h2>
-      <div className="grid grid-cols-2 gap-3">
-        {MODULES.map((m) => (
-          <Card key={m} className="p-3.5">
-            <p className="mb-2 text-caption font-medium text-label-2">
-              {MODULE_LABEL[m]}
-            </p>
-            <WeekdayBars color={MODULE_COLOR[m]} values={data.weekdayByModule[m]} />
+      {hasPatterns ? (
+        <>
+          <SectionLabel>Weekly pattern</SectionLabel>
+          <div className="grid grid-cols-2 gap-3">
+            {MODULES.map((m) => (
+              <Card key={m} className="p-3.5">
+                <p className="mb-2 text-caption font-medium text-label-2">
+                  {MODULE_LABEL[m]}
+                </p>
+                <WeekdayBars color={MODULE_COLOR[m]} values={data.weekdayByModule[m]} />
+              </Card>
+            ))}
+          </div>
+        </>
+      ) : null}
+
+      {hasWeight ? (
+        <>
+          <SectionLabel>Weight</SectionLabel>
+          <Card className="p-4">
+            <LineChart
+              points={data.axisLabels}
+              series={[{ label: "Weight", color: CHART_BLUE, values: data.weight }]}
+              unit="kg"
+            />
           </Card>
-        ))}
-      </div>
+        </>
+      ) : null}
 
-      <h2 className="mb-2.5 mt-7 px-1 text-caption2 font-semibold uppercase tracking-[0.08em] text-label-2">
-        Weight
-      </h2>
-      <Card className="p-4">
-        <LineChart
-          points={data.axisLabels}
-          series={[{ label: "Weight", color: CHART_BLUE, values: data.weight }]}
-          unit="kg"
-        />
-      </Card>
-
-      <h2 className="mb-2.5 mt-7 px-1 text-caption2 font-semibold uppercase tracking-[0.08em] text-label-2">
-        Calories
-      </h2>
-      <Card className="p-4">
-        <LineChart
-          points={data.axisLabels}
-          series={[{ label: "Calories", color: CHART_BLUE, values: data.calories }]}
-          unit=""
-        />
-      </Card>
+      {hasCalories ? (
+        <>
+          <SectionLabel>Calories</SectionLabel>
+          <Card className="p-4">
+            <LineChart
+              points={data.axisLabels}
+              series={[{ label: "Calories", color: CHART_BLUE, values: data.calories }]}
+              unit=""
+            />
+          </Card>
+        </>
+      ) : null}
 
       {hasMacros ? (
         <>
-          <h2 className="mb-2.5 mt-7 px-1 text-caption2 font-semibold uppercase tracking-[0.08em] text-label-2">
-            Macros
-          </h2>
+          <SectionLabel>Macros</SectionLabel>
           <Card className="p-4">
             <LineChart
               points={data.axisLabels}
@@ -101,9 +137,7 @@ export function InsightsView({ data }: { data: InsightsData }) {
 
       {data.exerciseTrend ? (
         <>
-          <h2 className="mb-2.5 mt-7 px-1 text-caption2 font-semibold uppercase tracking-[0.08em] text-label-2">
-            {data.exerciseTrend.exerciseName}
-          </h2>
+          <SectionLabel>{data.exerciseTrend.exerciseName}</SectionLabel>
           <Card className="p-4">
             <LineChart
               points={data.axisLabels}

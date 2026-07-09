@@ -39,3 +39,44 @@ export async function setFitRequired(input: {
     return fail(e);
   }
 }
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Persist the evening-reminder preference (user_settings.settings). The actual
+ * scheduling is a device-side local notification (lib/reminders.ts) — this just
+ * stores the user's choice so the toggle reflects it across sessions.
+ */
+export async function setEveningReminder(input: {
+  enabled: boolean;
+  time: string;
+}): Promise<ActionResult> {
+  try {
+    if (!HHMM.test(input.time)) throw new Error("Invalid time");
+    const { supabase, user } = await requireUser();
+
+    const { data: row } = await supabase
+      .from("user_settings")
+      .select("settings")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    const settings =
+      row?.settings && typeof row.settings === "object" && !Array.isArray(row.settings)
+        ? (row.settings as Record<string, unknown>)
+        : {};
+
+    const { error } = await supabase.from("user_settings").upsert({
+      user_id: user.id,
+      settings: {
+        ...settings,
+        reminder_evening: { enabled: input.enabled, time: input.time },
+      },
+    });
+    if (error) throw error;
+
+    revalidatePath("/settings/daily");
+    return ok(null);
+  } catch (e) {
+    return fail(e);
+  }
+}

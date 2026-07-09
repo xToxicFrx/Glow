@@ -4,11 +4,28 @@ import { redirect } from "next/navigation";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { ChevronLeftIcon } from "@/components/icons";
 import { DailyItemsSettings } from "@/modules/settings/DailyItemsSettings";
+import {
+  RemindersSettings,
+  type ReminderPref,
+} from "@/modules/settings/RemindersSettings";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { getFitRequired } from "@/lib/server/satisfaction";
 
 export const metadata: Metadata = { title: "Daily items" };
+
+function readReminderPref(settings: unknown): ReminderPref {
+  const s = settings && typeof settings === "object" ? (settings as Record<string, unknown>) : {};
+  const re = s.reminder_evening;
+  if (re && typeof re === "object" && !Array.isArray(re)) {
+    const r = re as Record<string, unknown>;
+    return {
+      enabled: r.enabled === true,
+      time: typeof r.time === "string" ? r.time : "21:00",
+    };
+  }
+  return { enabled: false, time: "21:00" };
+}
 
 export default async function DailySettingsPage() {
   if (!isSupabaseConfigured) redirect("/settings");
@@ -19,7 +36,11 @@ export default async function DailySettingsPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const fitRequired = await getFitRequired(supabase, user.id);
+  const [fitRequired, settingsRes] = await Promise.all([
+    getFitRequired(supabase, user.id),
+    supabase.from("user_settings").select("settings").eq("user_id", user.id).maybeSingle(),
+  ]);
+  const reminder = readReminderPref(settingsRes.data?.settings);
 
   return (
     <>
@@ -44,6 +65,11 @@ export default async function DailySettingsPage() {
         define the rest of the checklist. Training days never demand a session;
         rest days count on their own.
       </p>
+
+      <h2 className="mb-2.5 mt-8 px-1 text-caption2 font-semibold uppercase tracking-[0.08em] text-label-2">
+        Reminders
+      </h2>
+      <RemindersSettings initial={reminder} />
     </>
   );
 }
