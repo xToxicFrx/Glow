@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { motion } from "framer-motion";
-import { springSnappy } from "@/lib/motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { springSnappy, springGentle } from "@/lib/motion";
 import { Card } from "@/components/ui/Card";
 import { Switch } from "@/components/ui/Switch";
 import { MinusIcon, PlusIcon } from "@/components/icons";
+import { WelcomeIntro } from "@/modules/onboarding/WelcomeIntro";
 import { completeOnboarding } from "@/modules/onboarding/actions";
 import { todayISO } from "@/lib/dates";
 import { MODULE_COLOR } from "@/lib/theme";
@@ -96,6 +97,7 @@ export function WelcomeFlow() {
     "Fruit or veg today",
   ]);
   const [fitDaily, setFitDaily] = useState(true);
+  const [step, setStep] = useState<"intro" | "setup">("intro");
   const [busy, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -118,8 +120,29 @@ export function WelcomeFlow() {
     });
   }
 
+  if (step === "intro") {
+    return (
+      <AnimatePresence mode="wait">
+        <motion.div
+          key="intro"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, y: -10 }}
+          transition={springGentle}
+        >
+          <WelcomeIntro onStart={() => setStep("setup")} />
+        </motion.div>
+      </AnimatePresence>
+    );
+  }
+
   return (
-    <div className="mx-auto w-full max-w-[480px] px-5 pb-16 pt-safe-t">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={springGentle}
+      className="mx-auto w-full max-w-[480px] px-5 pb-16 pt-safe-t"
+    >
       <header className="pb-2 pt-10">
         <p className="mb-1 text-caption2 font-semibold uppercase tracking-[0.08em] text-glow">
           First launch
@@ -178,6 +201,6 @@ export function WelcomeFlow() {
       >
         {busy ? "Setting up…" : "Start glowing"}
       </motion.button>
-    </div>
+    </motion.div>
   );
 }
