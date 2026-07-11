@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { springSnappy, springGentle } from "@/lib/motion";
+import { springSnappy, springGentle, springStandard } from "@/lib/motion";
 import { Card } from "@/components/ui/Card";
 import { Switch } from "@/components/ui/Switch";
 import { MinusIcon, PlusIcon } from "@/components/icons";
@@ -33,20 +33,29 @@ function DraftList({
   return (
     <div className="divide-y">
       {items.map((name, i) => (
-        <div key={`${name}-${i}`} className="flex items-center gap-3 px-4 py-2.5">
+        <motion.div
+          key={`${name}-${i}`}
+          layout
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={springSnappy}
+          className="flex items-center gap-3 px-4 py-2.5"
+        >
           <span className="w-5 text-caption tabular-nums text-label-3">
             {String(i + 1).padStart(2, "0")}
           </span>
           <span className="flex-1 truncate text-body">{name}</span>
-          <button
+          <motion.button
             type="button"
             aria-label={`Remove ${name}`}
             onClick={() => onChange(items.filter((_, j) => j !== i))}
+            whileTap={{ scale: 0.85 }}
+            transition={springSnappy}
             className="flex size-7 items-center justify-center rounded-full bg-surface-2 text-red"
           >
             <MinusIcon size={14} />
-          </button>
-        </div>
+          </motion.button>
+        </motion.div>
       ))}
       <div className="flex items-center gap-3 px-4 py-2">
         <span className="w-5" />
@@ -83,6 +92,19 @@ function SectionLabel({ color, children }: { color: string; children: React.Reac
         {children}
       </h2>
     </div>
+  );
+}
+
+/** Staggered spring entrance for each setup section. */
+function Reveal({ delay, children }: { delay: number; children: React.ReactNode }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ ...springStandard, delay }}
+    >
+      {children}
+    </motion.div>
   );
 }
 
@@ -155,52 +177,62 @@ export function WelcomeFlow() {
         </p>
       </header>
 
-      <SectionLabel color={MODULE_COLOR.skin}>AM skincare</SectionLabel>
-      <Card>
-        <DraftList items={amSteps} onChange={setAmSteps} placeholder="Add a step" />
-      </Card>
+      <Reveal delay={0.05}>
+        <SectionLabel color={MODULE_COLOR.skin}>AM skincare</SectionLabel>
+        <Card>
+          <DraftList items={amSteps} onChange={setAmSteps} placeholder="Add a step" />
+        </Card>
+      </Reveal>
 
-      <SectionLabel color={MODULE_COLOR.skin}>PM skincare</SectionLabel>
-      <Card>
-        <DraftList items={pmSteps} onChange={setPmSteps} placeholder="Add a step" />
-      </Card>
+      <Reveal delay={0.1}>
+        <SectionLabel color={MODULE_COLOR.skin}>PM skincare</SectionLabel>
+        <Card>
+          <DraftList items={pmSteps} onChange={setPmSteps} placeholder="Add a step" />
+        </Card>
+      </Reveal>
 
-      <SectionLabel color={MODULE_COLOR.nutrition}>Nutrition habits</SectionLabel>
-      <Card>
-        <DraftList items={habits} onChange={setHabits} placeholder="Add a habit" />
-      </Card>
-      <p className="mt-2 px-1 text-caption text-label-3">
-        These are simple yes/no habits. Numbers like calories or weight are
-        optional and live on their own screens — never mixed into this list.
-      </p>
+      <Reveal delay={0.15}>
+        <SectionLabel color={MODULE_COLOR.nutrition}>Nutrition habits</SectionLabel>
+        <Card>
+          <DraftList items={habits} onChange={setHabits} placeholder="Add a habit" />
+        </Card>
+        <p className="mt-2 px-1 text-caption text-label-3">
+          These are simple yes/no habits. Numbers like calories or weight are
+          optional and live on their own screens — never mixed into this list.
+        </p>
+      </Reveal>
 
-      <SectionLabel color={MODULE_COLOR.style}>Style</SectionLabel>
-      <Card>
-        <div className="flex items-center gap-3 px-4 py-3.5">
-          <div className="flex-1">
-            <p className="text-body">Fit of the day</p>
-            <p className="mt-0.5 text-caption text-label-2">
-              A daily photo as part of the streak
-            </p>
+      <Reveal delay={0.2}>
+        <SectionLabel color={MODULE_COLOR.style}>Style</SectionLabel>
+        <Card>
+          <div className="flex items-center gap-3 px-4 py-3.5">
+            <div className="flex-1">
+              <p className="text-body">Fit of the day</p>
+              <p className="mt-0.5 text-caption text-label-2">
+                A daily photo as part of the streak
+              </p>
+            </div>
+            <Switch checked={fitDaily} onChange={setFitDaily} label="Fit of the day" />
           </div>
-          <Switch checked={fitDaily} onChange={setFitDaily} label="Fit of the day" />
-        </div>
-      </Card>
+        </Card>
+      </Reveal>
 
       {error ? (
         <p className="mt-4 text-center text-caption text-red">{error}</p>
       ) : null}
 
-      <motion.button
-        type="button"
-        disabled={busy}
-        onClick={submit}
-        whileTap={{ scale: 0.97 }}
-        transition={springSnappy}
-        className="mt-8 w-full rounded-xl bg-glow py-3.5 text-body font-semibold text-black disabled:opacity-60"
-      >
-        {busy ? "Setting up…" : "Start glowing"}
-      </motion.button>
+      <Reveal delay={0.25}>
+        <motion.button
+          type="button"
+          disabled={busy}
+          onClick={submit}
+          whileTap={{ scale: 0.97 }}
+          transition={springSnappy}
+          className="mt-8 w-full rounded-xl bg-glow py-3.5 text-body font-semibold text-black disabled:opacity-60"
+        >
+          {busy ? "Setting up…" : "Start glowing"}
+        </motion.button>
+      </Reveal>
     </motion.div>
   );
 }
