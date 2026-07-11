@@ -13,6 +13,7 @@ import {
 import { springStandard, springSnappy } from "@/lib/motion";
 import { tapHaptic } from "@/lib/haptics";
 import { MODULE_COLOR, GLOW } from "@/lib/theme";
+import { GlowAmbient } from "@/modules/onboarding/GlowAmbient";
 
 const MODULE_ICONS = [
   { id: "style", Icon: ShirtIcon, label: "Style" },
@@ -57,8 +58,9 @@ function ValueRow({
 
 export function WelcomeIntro({ onStart }: { onStart: () => void }) {
   return (
-    <div className="mx-auto flex min-h-[100svh] w-full max-w-[480px] flex-col px-6 pb-10 pt-safe-t">
-      <div className="flex-1">
+    <div className="relative mx-auto flex min-h-[100svh] w-full max-w-[480px] flex-col px-6 pb-10 pt-safe-t">
+      <GlowAmbient />
+      <div className="relative flex-1">
         <motion.header
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
@@ -141,7 +143,7 @@ export function WelcomeIntro({ onStart }: { onStart: () => void }) {
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ ...springStandard, delay: 0.3 }}
-        className="pt-8"
+        className="relative pt-8"
       >
         <motion.button
           type="button"

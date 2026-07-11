@@ -435,3 +435,17 @@ Alongside it, the onboarding got the visual/motion pass the user asked for
 **Parked, next in line (user's pick):** a fifth life area — **Hair** —
 wash-day cycles, routines, products; to be built in the Skin module's image
 when its round comes.
+
+### Addendum: generated onboarding hero (Higgsfield)
+
+The welcome intro got a generated backdrop: a dark dawn-glow artwork
+(Higgsfield `nano_banana_pro`, 9:16, matching the app's black + `#FFD60A`
+palette), referenced from Higgsfield's CDN and brought to life in code
+(`GlowAmbient.tsx`) with the app's own motion vocabulary — a slow breathing
+glow and drifting light particles, honoring `prefers-reduced-motion`. If the
+remote artwork ever fails to load, the CSS glow layers stand alone (the
+screen degrades to roughly its previous look, never broken). The intended
+ambient *video* loop is plan-gated on Higgsfield's free tier (every video
+model returned `job_minimum_basic_plan_required`), so `GlowAmbient` carries a
+`HERO_VIDEO_URL` slot — generate the loop after a plan upgrade, drop the URL
+in, and the backdrop upgrades from breathing image to real footage.
