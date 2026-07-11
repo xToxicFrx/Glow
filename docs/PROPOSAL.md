@@ -385,3 +385,53 @@ goals list.
   `gpt-4o`, swappable via a `MODEL` constant in each action). Array-length
   bounds are enforced in code, not the schema, since OpenAI strict structured
   outputs reject `minItems`/`maxItems`.
+
+## Amendment: quick log — the zero-effort check-in (v1.2)
+
+Decided in an interview with the app's user (July 2026). Asked what the next
+expansion should carry, the answer was consistent: *everything got picked* —
+deepen the modules, expand insights/AI, add a new life area, speed up daily
+logging — but the scope answer was "one big feature," and the flagship pick
+was the **speed-logging overhaul**, with the explicit steer that the ideal
+check-in is "something where you basically don't have to do anything," and
+that a **voice note would be the best input**. Full prefill was chosen over
+suggestion chips; the entry point chosen was a **floating button + sheet**.
+
+**What shipped (`/modules/quicklog`, pure core in `lib/quickLog.ts`):**
+
+- A floating quick-log button on every tab opens a bottom sheet with the
+  whole day already filled in: today's actual check state (skin AM/PM,
+  nutrition habits, stretch), the last training session (activity, duration,
+  sets) as a repeat-one-tap draft, the most recent calories/macros, and the
+  last logged weight.
+- **Prefill is a draft, not a fact.** Checks reflect what's really logged
+  today; numeric sections copied from a previous day start *excluded* and
+  need one explicit include-tap before they're written. A section whose row
+  already exists today starts included (re-saving is an idempotent upsert).
+  Nothing auto-saves — the honesty rule ("an unlogged day is neutral, never
+  auto-filled") outranks convenience.
+- **Voice/text AI entry** (`/api/quicklog/parse`): speak or type the day
+  ("trained 40 minutes, chicken with rice, did my evening routine") →
+  Whisper transcription → structured parse (same OpenAI
+  `chat.completions.parse` + `zodResponseFormat` pattern as the other AI
+  surfaces) → merged into the sheet as a draft. Guardrails are structural,
+  not just prompted: the parse can only reference habit ids that exist
+  (allowlist), every number is clamped to the same bounds the save actions
+  enforce (`sanitizeParsed`, unit-tested), and the endpoint never writes —
+  the user reviews and saves. Calorie/macro estimation from described food
+  is *transcription help for the user's own log* (they said what they ate;
+  the model drafts the numbers they'd otherwise look up) — it never outputs
+  a target, goal, or suggested intake, which stays off the table per §7.4.
+- One batch save action (`saveQuickLog`) writes daily_logs (preserving the
+  frozen `required_items` snapshot), stretch flags, a new session + sets,
+  the day's nutrition numbers, and weight — preserving notes/measurements
+  the sheet doesn't edit — then recomputes streaks once.
+- Works fully without `OPENAI_API_KEY`: the voice hero hides, the prefilled
+  sheet remains.
+
+Alongside it, the onboarding got the visual/motion pass the user asked for
+(same steps, staggered spring entrances, a mic value-prop row on the intro).
+
+**Parked, next in line (user's pick):** a fifth life area — **Hair** —
+wash-day cycles, routines, products; to be built in the Skin module's image
+when its round comes.
