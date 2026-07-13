@@ -449,3 +449,44 @@ ambient *video* loop is plan-gated on Higgsfield's free tier (every video
 model returned `job_minimum_basic_plan_required`), so `GlowAmbient` carries a
 `HERO_VIDEO_URL` slot — generate the loop after a plan upgrade, drop the URL
 in, and the backdrop upgrades from breathing image to real footage.
+
+## Amendment: nutrition diary (v1.3)
+
+Requested by the app's user in plain words: the nutrition part should work
+"genau so wie YAZIO — quasi eine Kopie auf dem gleichen Niveau." Scoped in a
+short interview to the diary core + food database + barcode scanner (water
+and fasting trackers explicitly not picked), with one guardrail decision made
+consciously: **goals stay user-entered.** YAZIO computes a calorie budget
+from body data; that's exactly the "app infers a number for the user" line
+the data rules draw, and when offered the deliberate rule-change (as with
+v1.1), the user chose the rule-compliant variant instead.
+
+**What shipped:**
+
+- **Per-meal diary** (`nutrition_entries`): breakfast/lunch/dinner/snacks,
+  entries store nutrients for the logged amount (self-contained history),
+  inline amount editing rescales proportionally, day navigation up to a year
+  back. Every write re-aggregates the day into `nutrition_logs`, which stays
+  the per-day totals cache — Insights, the daily read, and the quick log
+  keep reading it unchanged.
+- **Food database**: Open Food Facts search + barcode lookup via two server
+  routes (normalized in `lib/nutritionDiary.ts`, kJ fallback, serving-size
+  parsing, junk-tolerant — unit-tested). Barcode scanning uses the
+  BarcodeDetector API where available (Chrome/Android), with a manual code
+  field that always works (iOS Safari has no BarcodeDetector).
+- **Custom foods** (`custom_foods`, per-100g basis) and **recents** for
+  one-tap re-logging; **AI estimate** for free-text meals ("Hähnchen mit
+  Reis") via the same OpenAI structured-parse pattern — draft only, the
+  numbers save when the user adds them, never a recommendation.
+- **Ring + macro bars**: neutral progress toward the user's own goals
+  (`user_settings.settings.nutrition_goals`, set in /settings/nutrition).
+  No goal → the ring simply shows the total. No red/green judgment, no
+  over-limit shaming — the bar caps at full, the numbers speak.
+- The v1.1 manual totals card remains as the fallback until the migration
+  runs (the page detects the missing tables and shows a setup card), and
+  the habit checkbox layer is untouched, per the standing data rules.
+
+Migration: `supabase/migrations/20260711140000_nutrition_diary.sql` — could
+not be applied from the build session (the Supabase MCP connector is linked
+to a different account than the Glow project), so it needs one manual run in
+the Supabase SQL editor.

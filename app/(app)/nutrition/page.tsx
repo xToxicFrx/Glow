@@ -6,19 +6,27 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { Card } from "@/components/ui/Card";
 import { NutritionPreview } from "@/modules/nutrition/NutritionPreview";
 import { NutritionLogCard } from "@/modules/nutrition/NutritionLogCard";
+import { DiaryView } from "@/modules/nutrition/DiaryView";
 import { loadNutritionData } from "@/modules/nutrition/queries";
+import { loadDiaryData } from "@/modules/nutrition/diary.queries";
 import { BodyMetricsCard } from "@/modules/body/BodyMetricsCard";
 import { loadBodyData } from "@/modules/body/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { todayInTimeZone } from "@/lib/dates";
+import { addDays, todayInTimeZone } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Nutrition" };
 
-export default async function NutritionPage() {
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+export default async function NutritionPage({
+  searchParams,
+}: {
+  searchParams: { date?: string };
+}) {
   const header = (
     <ScreenHeader
-      eyebrow="Habits, and what you track"
+      eyebrow="Diary, habits, and what you track"
       eyebrowClassName="text-module-nutrition"
       title="Nutrition"
     />
@@ -40,17 +48,37 @@ export default async function NutritionPage() {
   if (!user) redirect("/login");
 
   const todayIso = todayInTimeZone(cookies().get("glow-tz")?.value);
-  const [{ habits, todayLog }, { heightCm, today: todayBody }] = await Promise.all([
-    loadNutritionData(supabase, user.id, todayIso),
-    loadBodyData(supabase, user.id, todayIso),
-  ]);
+  // Diary browsing is bounded: no future days, and at most a year back.
+  const requested = searchParams.date;
+  const dateIso =
+    requested &&
+    ISO_DATE.test(requested) &&
+    requested <= todayIso &&
+    requested >= addDays(todayIso, -365)
+      ? requested
+      : todayIso;
+
+  const [{ habits, todayLog }, { heightCm, today: todayBody }, diary] =
+    await Promise.all([
+      loadNutritionData(supabase, user.id, todayIso),
+      loadBodyData(supabase, user.id, todayIso),
+      loadDiaryData(supabase, user.id, dateIso),
+    ]);
 
   return (
     <>
       {header}
 
-      <NutritionLogCard entry={todayLog} />
-      <div className="mt-4">
+      <DiaryView date={dateIso} data={diary} />
+
+      {/* Until the diary migration runs, the v1.1 manual totals card keeps working. */}
+      {!diary.ready ? (
+        <div className="mt-4">
+          <NutritionLogCard entry={todayLog} />
+        </div>
+      ) : null}
+
+      <div className="mt-5">
         <BodyMetricsCard heightCm={heightCm} today={todayBody} />
       </div>
 

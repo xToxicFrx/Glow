@@ -1,4 +1,4 @@
-// Hand-written to match supabase/migrations/20260707090000_init.sql exactly.
+// Hand-written to match supabase/migrations/ (init + nutrition_diary) exactly.
 // Once the Supabase project exists, replace with the generated version:
 //   npx supabase gen types typescript --project-id <id> > lib/types/database.ts
 
@@ -243,6 +243,92 @@ export type Database = {
           habit_name?: string;
           sort_order?: number;
           active?: boolean;
+        };
+        Relationships: [];
+      };
+      nutrition_entries: {
+        Row: {
+          id: string;
+          user_id: string;
+          log_date: string;
+          meal: "breakfast" | "lunch" | "dinner" | "snack";
+          food_name: string;
+          brand: string | null;
+          barcode: string | null;
+          source: "search" | "barcode" | "custom" | "ai" | "manual";
+          quantity: number;
+          unit: "g" | "ml" | "serving";
+          serving_grams: number | null;
+          calories: number | null;
+          protein_g: number | null;
+          carbs_g: number | null;
+          fat_g: number | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          user_id: string;
+          log_date: string;
+          meal: "breakfast" | "lunch" | "dinner" | "snack";
+          food_name: string;
+          brand?: string | null;
+          barcode?: string | null;
+          source?: "search" | "barcode" | "custom" | "ai" | "manual";
+          quantity?: number;
+          unit?: "g" | "ml" | "serving";
+          serving_grams?: number | null;
+          calories?: number | null;
+          protein_g?: number | null;
+          carbs_g?: number | null;
+          fat_g?: number | null;
+        };
+        Update: {
+          meal?: "breakfast" | "lunch" | "dinner" | "snack";
+          food_name?: string;
+          brand?: string | null;
+          quantity?: number;
+          unit?: "g" | "ml" | "serving";
+          serving_grams?: number | null;
+          calories?: number | null;
+          protein_g?: number | null;
+          carbs_g?: number | null;
+          fat_g?: number | null;
+        };
+        Relationships: [];
+      };
+      custom_foods: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          brand: string | null;
+          barcode: string | null;
+          calories_100g: number | null;
+          protein_100g: number | null;
+          carbs_100g: number | null;
+          fat_100g: number | null;
+          serving_grams: number | null;
+        } & Timestamps;
+        Insert: {
+          id?: string;
+          user_id: string;
+          name: string;
+          brand?: string | null;
+          barcode?: string | null;
+          calories_100g?: number | null;
+          protein_100g?: number | null;
+          carbs_100g?: number | null;
+          fat_100g?: number | null;
+          serving_grams?: number | null;
+        };
+        Update: {
+          name?: string;
+          brand?: string | null;
+          barcode?: string | null;
+          calories_100g?: number | null;
+          protein_100g?: number | null;
+          carbs_100g?: number | null;
+          fat_100g?: number | null;
+          serving_grams?: number | null;
         };
         Relationships: [];
       };
